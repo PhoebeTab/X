@@ -28,7 +28,43 @@ export function parseStory04(text: string) {
     title = m ? m[1].trim() : "";
   }
   body = body.replace(/^（完）$/gm, "").trim();
+  body = trimStoryTail04(body);
+  title = title.split("\n")[0].replace(/^#+\s*/, "").replace(/\*\*/g, "").trim();
+  cover = cover.replace(/\*\*/g, "").trim();
   return { title, cover, tags, body };
+}
+
+/** 正文后面模型常会补一段查重说明、修改说明或故事记录，这些不能排进卡片 */
+export function trimStoryTail04(body: string): string {
+  const lines = body.split("\n");
+  const noteLine = (t: string) =>
+    /^#{1,6}\s/.test(t) ||
+    /^【[^】]*(查重|修改说明|改动|故事记录|自检|说明)[^】]*】/.test(t) ||
+    /^(?:\*\*)?(?:近\s*5\s*篇)?查重(?:结果|说明)?(?:\*\*)?\s*[：:]?/.test(t) && t.length < 40 ||
+    /(没有|未提供|缺少|无)历史(资料|记录)[^\n]{0,12}未完成查重/.test(t) && t.length < 160 ||
+    /^未完成查重/.test(t) ||
+    /^(?:\*\*)?(本篇|这一篇|本篇的)?故事记录/.test(t) ||
+    /^(?:\*\*)?(实际)?修改说明/.test(t) ||
+    /^（演示/.test(t) ||
+    /^\(演示/.test(t);
+  let cut = lines.length;
+  for (let k = 0; k < lines.length; k++) {
+    const t = lines[k].trim();
+    if (!t) continue;
+    if (/^[-*_]{3,}$/.test(t)) {
+      const rest = lines.slice(k + 1).map((l) => l.trim()).filter(Boolean);
+      if (!rest.length || rest.some((l) => noteLine(l) || /查重|修改说明|故事记录/.test(l))) {
+        cut = k;
+        break;
+      }
+      continue;
+    }
+    if (noteLine(t)) {
+      cut = k;
+      break;
+    }
+  }
+  return lines.slice(0, cut).join("\n").replace(/\n\s*[-*_]{3,}\s*$/, "").trim();
 }
 
 export function demo04Step1(i: Inputs04) {

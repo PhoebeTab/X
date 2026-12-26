@@ -68,7 +68,7 @@ export function WechatCards({ ctx }: { ctx: StepCtx }) {
   return (
     <div className="tool">
       {!raw.trim() && <div className="notice">第 3 步还没有五张贴图文字，这里先用演示样稿排版。完成第 3 步后会自动换成你的版本。</div>}
-      {raw.trim() && cards.length === 0 && <div className="notice">没有识别出「01 / 05」这样的分页标记。可以在下面的框里按这个格式整理一下。</div>}
+      {raw.trim() && cards.length === 0 && <div className="notice">没有识别出分页标记。每张开头写成「01 / 05　小标题」或「第 1 张」，并在下面写「大字：」「短配文：」，就可以排版。</div>}
       <div className="wx-layout">
         <div className="wx-stage" style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "center" }}>
           {urls[page] ? <img src={urls[page]} alt={"第 " + (page + 1) + " 张贴图"} /> : <div className="placeholder-box" style={{ width: "100%" }}>正在排版…</div>}
@@ -103,7 +103,7 @@ export function WechatCards({ ctx }: { ctx: StepCtx }) {
             </button>
           </div>
           <div className="field" style={{ marginBottom: 0 }}>
-            <label>贴图文字（可以在这里改，格式：01 / 05　小标题）</label>
+            <label>贴图文字（可以在这里改，格式：01 / 05　小标题，或「第 1 张」加「大字：」）</label>
             <textarea rows={12} value={text || raw || DEMO_CARDS_07} onChange={(e) => setText(e.target.value)} spellCheck={false} />
           </div>
           <p style={{ margin: 0, fontSize: 12.5, color: "var(--muted)" }}>导出尺寸 1080×1440。排版在浏览器里完成，不会替你发布。</p>

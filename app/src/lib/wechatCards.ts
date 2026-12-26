@@ -15,24 +15,132 @@ export interface WxCard {
   source: string;
 }
 
-/** 把第三步的五张贴图文字拆成 5 张卡片 */
-export function parseWxCards(text: string): WxCard[] {
-  const clean = text.split(/纯文字版/)[0];
-  const re = /^\s*0?(\d)\s*\/\s*0?5[\s　]+(.*)$/gm;
-  const marks: { idx: number; end: number; n: string; label: string }[] = [];
+const CN_NUM: Record<string, string> = { "一": "1", "二": "2", "三": "3", "四": "4", "五": "5" };
+
+function stripMd(s: string) {
+  return s
+    .replace(/^\s*>\s?/, "")
+    .replace(/^\s*[-*+]\s+/, "")
+    .replace(/\*\*/g, "")
+    .replace(/^#+\s*/, "")
+    .trim();
+}
+
+interface Mark {
+  idx: number;
+  end: number;
+  n: string;
+  label: string;
+}
+
+function collect(text: string, re: RegExp): Mark[] {
+  const marks: Mark[] = [];
   let m: RegExpExecArray | null;
-  while ((m = re.exec(clean))) marks.push({ idx: m.index, end: m.index + m[0].length, n: m[1], label: m[2].trim() });
-  const cards: WxCard[] = [];
-  marks.forEach((mk, k) => {
-    const body = clean.slice(mk.end, k + 1 < marks.length ? marks[k + 1].idx : clean.length);
-    const lines = body.split("\n").map((l) => l.trim()).filter(Boolean);
-    let source = "";
+  while ((m = re.exec(text))) {
+    const n = CN_NUM[m[1]] ?? m[1];
+    marks.push({ idx: m.index, end: m.index + m[0].length, n, label: (m[2] ?? "").trim() });
+  }
+  return marks;
+}
+
+/** 同一张出现多次时（比如先倒推、后正式排），保留最后一次 */
+function dedupeLast(marks: Mark[]): Mark[] {
+  const seen = new Map<string, Mark>();
+  marks.forEach((mk) => seen.set(mk.n, mk));
+  return [...seen.values()].sort((a, b) => a.idx - b.idx);
+}
+
+function cleanLabel(label: string) {
+  return label
+    .replace(/\*\*/g, "")
+    .replace(/^[：:、.．\-—\s　]+/, "")
+    .replace(/[（(][^）)]*[）)]\s*$/, "")
+    .trim();
+}
+
+const FIELD = /^(大字|主标题|标题|短配文|配文|正文|画面|画面描述|插图|来源小字|来源|出处|小字)\s*[：:]\s*(.*)$/;
+
+function buildCard(n: string, label: string, body: string): WxCard {
+  const raw = body.split("\n").map(stripMd).filter((l) => l && !/^[-*_]{3,}$/.test(l) && !/^（演示/.test(l));
+  const hasFields = raw.some((l) => FIELD.test(l));
+  let lines: string[] = [];
+  let source = "";
+  if (hasFields) {
+    let cur: "big" | "cap" | "skip" | "src" | "" = "";
+    const big: string[] = [];
+    const cap: string[] = [];
+    const src: string[] = [];
+    for (const l of raw) {
+      const f = l.match(FIELD);
+      if (f) {
+        const k = f[1];
+        cur = /^(大字|主标题|标题)$/.test(k) ? "big" : /^(短配文|配文|正文)$/.test(k) ? "cap" : /^(画面|画面描述|插图)$/.test(k) ? "skip" : "src";
+        if (f[2].trim()) (cur === "big" ? big : cur === "cap" ? cap : cur === "src" ? src : []).push(f[2].trim());
+        continue;
+      }
+      if (/^#{1,4}\s/.test(l)) break;
+      if (cur === "big") big.push(l);
+      else if (cur === "cap") cap.push(l);
+      else if (cur === "src") src.push(l);
+    }
+    lines = [...big, ...cap];
+    source = src.join(" ");
+  } else {
+    lines = raw.filter((l) => !/^(画面|画面描述)\s*[：:]/.test(l));
+    // 去掉紧跟在「画面：」后面的续行：这里只删带标签的画面行，普通格式保持原样
     if (lines.length > 1 && /^(出处|据|《|来源|设想)/.test(lines[lines.length - 1]) && lines[lines.length - 1].length < 40) {
       source = lines.pop()!;
     }
-    cards.push({ page: "0" + mk.n + " / 05", label: mk.label, lines, source });
+  }
+  // 【重点字】、**【重点字】** 统一成【重点字】，**重点字** 保留给渲染时标红
+  lines = lines.map((l) => l.replace(/\*\*(【[^】]+】)\*\*/g, "$1").replace(/【\*\*([^】*]+)\*\*】/g, "【$1】"));
+  source = source.replace(/\*\*/g, "");
+  return { page: "0" + n + " / 05", label: cleanLabel(label), lines, source };
+}
+
+/** 把第三步的五张贴图文字拆成 5 张卡片。
+ *  支持「01 / 05　小标题」，也支持「### 第 1 张」加「大字：」「短配文：」「来源小字：」的写法。 */
+export function parseWxCards(text: string): WxCard[] {
+  const full = text.replace(/\r/g, "");
+  // 有「按 1 到 5 正式排好」这类正式段落时，只用这一段，跳过前面「先给第 5 张倒推」的规划
+  const formal = full.search(/^\s*#{0,4}\s*(?:[一二三四五六七八九十]+\s*[、.．]\s*)?[^\n]{0,12}(?:正式排好|按\s*[1１一]\s*到\s*[5５五]\s*(?:的顺序)?\s*(?:正式)?排|正式排序|按顺序排好)/m);
+  let scope = formal >= 0 ? full.slice(formal) : full;
+  // 正式段落后面的「纯文字版」「检查」等部分不要
+  const tail = scope.search(/\n\s*#{0,4}\s*(?:[一二三四五六七八九十]+\s*[、.．]\s*)?(?:纯文字|检查|两项检查)/);
+  if (tail > 0) scope = scope.slice(0, tail);
+  else if (formal < 0) scope = scope.split(/纯文字版/)[0];
+
+  const slash = /^[ \t]*(?:#{1,4}[ \t]*)?(?:\*\*)?0?([1-5])[ \t]*\/[ \t]*0?5(?:\*\*)?(?:[ \t　：:、.．]+(.*?))?[ \t]*$/gm;
+  const zhang = /^[ \t]*(?:#{1,4}[ \t]*)?(?:[-*+][ \t]+)?(?:\*\*)?(?:【)?第[ \t]*([1-5一二三四五])[ \t]*张(?:图|贴图)?(?:】)?(?:\*\*)?[ \t]*(.*?)[ \t]*$/gm;
+
+  let marks = dedupeLast(collect(scope, slash));
+  let fromZhang = false;
+  if (marks.length < 2) {
+    const z = dedupeLast(collect(scope, zhang));
+    if (z.length > marks.length) {
+      marks = z;
+      fromZhang = true;
+    }
+  }
+  // 正式段落里没找到，再在全文里找一次
+  if (marks.length < 2 && scope !== full) {
+    const z = dedupeLast(collect(full.split(/纯文字/)[0], zhang));
+    if (z.length > marks.length) {
+      marks = z;
+      fromZhang = true;
+    }
+  }
+
+  const base = marks.length && marks[0].idx >= scope.length ? full : scope;
+  const cards: WxCard[] = [];
+  marks.forEach((mk, k) => {
+    const src = base;
+    const nextIdx = k + 1 < marks.length ? marks[k + 1].idx : src.length;
+    let label = mk.label;
+    if (fromZhang) label = "";
+    cards.push(buildCard(mk.n, label, src.slice(mk.end, nextIdx)));
   });
-  return cards.slice(0, 5);
+  return cards.filter((c) => c.lines.length).slice(0, 5);
 }
 
 interface Seg {

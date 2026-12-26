@@ -73,6 +73,35 @@ function libraryName(p: Platform) {
   return p === "fanqie" ? "短故事文稿库" : "盐言故事文稿库";
 }
 
+
+function parsePlanTitles(text: string, count: number): { no: string; title: string }[] {
+  const found: { no: string; title: string }[] = [];
+  const seen = new Set<string>();
+  const push = (no: string, title: string) => {
+    const n = String(Number(no)).padStart(3, "0");
+    let t = title.replace(/\*\*/g, "").replace(/^[《「]|[》」]$/g, "").replace(/★/g, "").trim();
+    if (!t || /^第\s*\d+\s*篇$/.test(t) || /^(标题|状态|编号)$/.test(t)) return;
+    if (seen.has(n)) return;
+    seen.add(n);
+    found.push({ no: n, title: t });
+  };
+  for (const line of text.split("\n")) {
+    const t = line.trim();
+    const row = t.match(/^\|\s*0*(\d{1,3})\s*\|\s*([^|]+?)\s*\|/);
+    if (row) {
+      push(row[1], row[2]);
+      continue;
+    }
+    const listed = t.match(/^(?:[-*+]\s+)?(?:第\s*)?0*(\d{1,3})\s*(?:篇)?\s*[.、．:：)）]\s*[《「]?([^《」\n]{2,40})/);
+    if (listed) push(listed[1], listed[2]);
+  }
+  const n = Math.max(1, Math.min(20, count));
+  if (!found.length) {
+    return Array.from({ length: n }, (_, k) => ({ no: String(k + 1).padStart(3, "0"), title: "第 " + String(k + 1).padStart(3, "0") + " 篇" }));
+  }
+  return found.slice(0, 20);
+}
+
 export function Module03() {
   const { mode, settings, openSettings, toast } = useSettings();
   const [s, setS] = useState<State03>(() => loadJSON<State03>("m03", DEFAULT));
@@ -93,19 +122,43 @@ export function Module03() {
   const rulesBlock = s.rules.trim() ? "\n\n【我的项目背景与规则】\n" + s.rules.trim() : "";
 
   const prompts = useMemo(() => {
-    const plan = `请按「${lib}」里的规则和选题记录，规划下一批大约 ${s.count} 篇${plat}。不要写正文。规划存进「规划/」，并更新选题记录。完成后先把标题和要点报给我，等我确认后再安排写稿。${rulesBlock}`;
-    const write = `请按「${lib}/规划/」里我已确认可写的那批规划和篇号写${plat}。
+    const pasteHint = "这里是网页聊天，没有本地文件夹。请直接根据我贴在下面的内容来做，不要假设存在「" + lib + "」文件夹，也不要说已经保存了文件。需要保存的内容请完整写在回复里，由我自己保存。";
+    const plan = `${pasteHint}
 
-先完整阅读「${lib}」里的写作规则，笔名用写作设定里的作者笔名。每次写 2-3 篇，每写完 5 篇就重新读一遍规则。先查已完成篇号，不重复写，不覆盖已确认稿件。
+请根据我贴在下面的规则和选题记录，规划下一批大约 ${s.count} 篇${plat}。不要写正文。
 
-写完后存到「${lib}/正文/」。封面提示词放进稿头，但不要生成封面图，也不要投稿发布。
+请用表格列出这一批，表头为：编号、标题、状态。编号从 001 起，标题写真实的故事标题，不要写成「第 001 篇」这种占位。
 
-每次完成后实际保存并核验；全部写完后向我汇报：每篇的路径、大致字数、试读断点、标签，以及偏离规划的地方。${rulesBlock}`;
-    const status = `「写到哪儿了」：请根据「${lib}」里实际的规划、正文和封面文件汇报进度，区分待确认、待写、已存稿、待审、定稿、封面完成。不要把计划当成已经完成的工作。`;
-    const reader = `「让读者审稿助手看看第 ${s.readerNo} 篇」：请把「${lib}/正文/」里第 ${s.readerNo} 篇交给读者审稿助手，只收集读者感受，不改稿。修改需要我确认。`;
-    const cover = `请为「${lib}/正文/」里我指定要出图的已定稿篇目做封面。逐篇读取稿头的【封面提示词】，每篇做一张图。${
+完成后先把标题和要点报给我，等我确认后再安排写稿。${rulesBlock || "\n\n【我的项目背景与规则】\n（请把写作规则和选题记录贴在这里）"}`;
+    const write = `${pasteHint}
+
+请按我贴在下面、已经确认可写的那批规划和篇号写${plat}。
+
+先完整阅读我贴的写作规则，笔名用写作设定里的作者笔名。每次写 2-3 篇。先看我贴出的已完成篇号，不重复写，不覆盖已确认稿件。
+
+封面提示词放进稿头，但不要生成封面图，也不要投稿发布。
+
+全部写完后，把每篇完整正文写在回复里，并汇报：每篇编号和标题、大致字数、试读断点、标签，以及偏离规划的地方。${rulesBlock}
+
+【已确认的规划】
+（请把已确认的规划贴在这里）`;
+    const status = `${pasteHint}
+
+「写到哪儿了」：请根据我贴在下面的规划、正文和进度记录汇报进度，区分待确认、待写、已存稿、待审、定稿、封面完成。不要把计划当成已经完成的工作。如果我没有贴进度，就请我把记录贴过来，不要假装读过文件。`;
+    const reader = `${pasteHint}
+
+「让读者审稿助手看看第 ${s.readerNo} 篇」：请阅读我贴在下面的第 ${s.readerNo} 篇正文，只从普通读者角度说说感受，不改稿。修改需要我确认。如果下面没有正文，请我把这一篇贴过来。
+
+【第 ${s.readerNo} 篇正文】
+（请把这一篇正文贴在这里）`;
+    const cover = `${pasteHint}
+
+请为我贴在下面、已经定稿的篇目做封面。逐篇读取稿头的【封面提示词】，每篇做一张图。${
       s.platform === "fanqie" ? "核对实际像素 600×800、竖版 3:4" : "横版 750×422，并从中心裁出 300×400 竖版"
-    }，画面对得上原稿，书名和笔名清楚。完成后存到「${lib}/封面/」，用和正文相同的编号命名。全部做完后汇报做了哪些、缺了哪些。`;
+    }，画面对得上原稿，书名和笔名清楚。如果不能直接出图，就给出每篇可复制的封面提示词。全部做完后汇报做了哪些、缺了哪些。
+
+【已定稿正文】
+（请把要做封面的定稿贴在这里）`;
     return { plan, write, status, reader, cover };
   }, [lib, plat, s.count, s.readerNo, rulesBlock, s.platform]);
 
@@ -288,7 +341,7 @@ export function Module03() {
             <a className="btn btn-sm" href={TUTORIAL} target="_blank" rel="noreferrer">看教程 03 全文</a>
             <a className="btn btn-sm" href={POST} target="_blank" rel="noreferrer">X 原文</a>
             <button className="btn btn-sm" onClick={() => { downloadText(md(), "03-AI小编辑部-工作台导出.md"); toast("已导出 Markdown"); }}>导出 Markdown</button>
-            <button className="btn btn-sm" onClick={() => downloadZip("03-AI小编辑部-工作台导出", [{ name: "03-AI小编辑部-工作台导出.md", content: md() }, { name: "提示词/规划下一批.txt", content: prompts.plan }, { name: "提示词/继续写.txt", content: prompts.write }, { name: "提示词/开始做封面.txt", content: prompts.cover }])}>导出 ZIP</button>
+            <button className="btn btn-sm" onClick={() => downloadZip("03-AI小编辑部-工作台导出", [{ name: "03-AI小编辑部-工作台导出.md", content: md() }, { name: "提示词/规划下一批.txt", content: prompts.plan }, { name: "提示词/继续写.txt", content: prompts.write }, { name: "提示词/开始做封面.txt", content: prompts.cover }, { name: "提示词/读者审稿.txt", content: prompts.reader }, { name: "提示词/写到哪儿了.txt", content: prompts.status }])}>导出 ZIP</button>
           </div>
         </div>
       </div>
@@ -386,8 +439,8 @@ export function Module03() {
                 <button
                   className="btn btn-sm btn-primary"
                   onClick={() => {
-                    const n = Math.max(1, Math.min(20, s.count));
-                    patch({ items: Array.from({ length: n }, (_, k) => ({ no: pad(k + 1), title: "第 " + pad(k + 1) + " 篇", status: "待确认" })) });
+                    const parsed = parsePlanTitles(s.output, s.count);
+                    patch({ items: parsed.map((it) => ({ no: it.no, title: it.title, status: "待确认" as ItemStatus })) });
                   }}
                 >
                   登记这批篇目

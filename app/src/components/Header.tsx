@@ -14,7 +14,7 @@ export function Header() {
     <header className="topbar">
       <div className="wrap topbar-in">
         <a className="brand" href="#/">
-          <span className="brand-mark">P</span>
+          <img className="brand-mark" src="./phoebe-avatar.png" alt="Phoebe" width={40} height={40} />
           <span>
             <div className="brand-name">Phoebe 的 AI 小副业</div>
             <div className="brand-sub">01 到 07 教程 · 写作工作台 · @PhoebeTab</div>

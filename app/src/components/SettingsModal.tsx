@@ -12,11 +12,14 @@ export function SettingsModal() {
   const { settings, update, settingsOpen, closeSettings, toast } = useSettings();
   const [draft, setDraft] = useState<Settings>(settings);
   const [showKey, setShowKey] = useState(false);
+  const [customModel, setCustomModel] = useState(false);
 
   useEffect(() => {
     if (settingsOpen) {
       setDraft(settings);
       setShowKey(false);
+      const p = PROVIDERS.find((x) => x.id === settings.provider);
+      setCustomModel(!p || p.models.length === 0 || !p.models.includes(settings.model));
     }
   }, [settingsOpen, settings]);
 
@@ -30,6 +33,7 @@ export function SettingsModal() {
       baseUrl: id === "custom" ? d.baseUrl : p.baseUrl,
       model: id === "custom" ? d.model : p.model,
     }));
+    setCustomModel(id === "custom" || p.models.length === 0);
   };
 
   const save = () => {
@@ -113,8 +117,46 @@ export function SettingsModal() {
                   </div>
                 </div>
                 <div className="field">
-                  <label>模型名</label>
-                  <input type="text" value={draft.model} placeholder="例如 deepseek-chat" onChange={(e) => setDraft({ ...draft, model: e.target.value })} />
+                  <label>模型名（从新到旧）</label>
+                  {(() => {
+                    const preset = PROVIDERS.find((x) => x.id === draft.provider);
+                    const list = preset?.models ?? [];
+                    if (!list.length) {
+                      return <input type="text" value={draft.model} placeholder="填写模型名" onChange={(e) => setDraft({ ...draft, model: e.target.value })} />;
+                    }
+                    const known = list.includes(draft.model);
+                    const showCustom = customModel || !known;
+                    return (
+                      <>
+                        <select
+                          value={showCustom ? "__custom__" : draft.model}
+                          onChange={(e) => {
+                            if (e.target.value === "__custom__") {
+                              setCustomModel(true);
+                              if (known) setDraft({ ...draft, model: "" });
+                            } else {
+                              setCustomModel(false);
+                              setDraft({ ...draft, model: e.target.value });
+                            }
+                          }}
+                        >
+                          {list.map((m, idx) => (
+                            <option key={m} value={m}>{idx === 0 ? m + "（最新）" : m}</option>
+                          ))}
+                          <option value="__custom__">自定义模型名…</option>
+                        </select>
+                        {showCustom && (
+                          <input
+                            type="text"
+                            style={{ marginTop: 6 }}
+                            value={draft.model}
+                            placeholder="填写任意模型名"
+                            onChange={(e) => setDraft({ ...draft, model: e.target.value })}
+                          />
+                        )}
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
               {!draft.apiKey.trim() && <div className="notice" style={{ marginBottom: 12 }}>还没填 Key。没有 Key 的话，可以先用网页会员模式或演示模式。</div>}

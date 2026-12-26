@@ -6,14 +6,28 @@ export interface Inputs06 {
   prefs: string;
   topic: string;
   material: string;
+  characterCard: string;
 }
 
-export const DEFAULT_INPUTS_06: Inputs06 = { moment: "", slot: "早间", date: "", records: "", prefs: "", topic: "", material: "" };
+export const DEFAULT_CATS_06 = `猫A：橘白相间毛色的真猫，穿深蓝色棉质睡衣，嘴硬，容易自己露馅。
+猫B：蓝白毛色的英国短毛猫，穿浅米色格子居家服，冷静，爱观察。
+两只猫都保留猫的脸和爪子，不画人手。后面每一步都沿用这张角色卡，不要临时改毛色、衣服或品种。`;
+
+export const DEFAULT_INPUTS_06: Inputs06 = { moment: "", slot: "早间", date: "", records: "", prefs: "", topic: "", material: "", characterCard: DEFAULT_CATS_06 };
 
 const or = (s: string, f: string) => (s.trim() ? s.trim() : f);
 
+function cats(i: Inputs06) {
+  return (i.characterCard || "").trim() || DEFAULT_CATS_06;
+}
+
 export function p06s1(i: Inputs06) {
   return `我想让两只猫演一件人类平时会干的傻事。
+
+【两只猫固定角色卡】
+${cats(i)}
+
+对白里提到两只猫的外形时，按这张角色卡来，不要另起一套长相。
 
 生活素材是【${or(i.moment, "填一件小事，只有一句话也行")}】。
 
@@ -27,7 +41,10 @@ export function p06s1(i: Inputs06) {
 }
 
 export function p06s2(i: Inputs06, dialogue: string) {
-  return `请根据下面选定的一版四句对白，写一段首帧图提示词。如果下面有多版，用我标注为选定的那一版；没有标注就用第一版。
+  return `【两只猫固定角色卡】
+${cats(i)}
+
+请根据下面选定的一版四句对白，写一段首帧图提示词。两只猫的毛色、品种和衣服必须按上面的角色卡写，不要临时改。如果下面有多版，用我标注为选定的那一版；没有标注就用第一版。
 
 要求：
 - 9:16 竖版照片，写实的拟人猫家庭喜剧；
@@ -46,8 +63,11 @@ export function p06s2(i: Inputs06, dialogue: string) {
 ${or(dialogue, "（第一步的对白）")}`;
 }
 
-export function p06s3(dialogue: string, frame: string) {
-  return `请根据选定的四句对白和首帧图，写两段视频提示词。
+export function p06s3(dialogue: string, frame: string, card = "") {
+  return `【两只猫固定角色卡】
+${card.trim() || DEFAULT_CATS_06}
+
+请根据选定的四句对白和首帧图，写两段视频提示词。两只猫的长相和衣服按角色卡保持一致。全程纯中文描述，不要夹杂英文单词。
 
 第一段：前十秒视频提示词。
 - 竖屏，约十秒，用首帧图作开场，固定机位；

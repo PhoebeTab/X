@@ -47,6 +47,35 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): st
   return lines;
 }
 
+/** 标题换行：能一行放下就一行；要换行时优先在逗号、冒号等标点后断开，并让两行长度接近，避免末尾只剩一两个字 */
+function wrapTitle(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+  const t = text.trim();
+  if (ctx.measureText(t).width <= maxWidth) return [t];
+  const chars = [...t];
+  const breakAfter = "，。！？；：、,!?;:";
+  const noStart = "，。、；：？！”’）》」』…,.!?;:)";
+  const cands: { at: number; punct: boolean; diff: number }[] = [];
+  for (let k = 1; k < chars.length; k++) {
+    const left = chars.slice(0, k).join("");
+    const right = chars.slice(k).join("");
+    if (ctx.measureText(left).width > maxWidth || ctx.measureText(right).width > maxWidth) continue;
+    if (noStart.includes(chars[k])) continue;
+    const punct = breakAfter.includes(chars[k - 1]);
+    const rl = [...right.replace(/[\s，。！？]/g, "")].length;
+    if (rl <= 1 && !punct) continue;
+    cands.push({ at: k, punct, diff: Math.abs([...left].length - [...right].length) + (rl <= 2 ? 6 : 0) });
+  }
+  if (cands.length) {
+    const puncts = cands.filter((c) => c.punct);
+    const pool = puncts.length ? puncts : cands;
+    pool.sort((a, b) => a.diff - b.diff);
+    const k = pool[0].at;
+    return [chars.slice(0, k).join("").trim(), chars.slice(k).join("").trim()];
+  }
+  // 两行放不下时，退回普通换行
+  return wrap(ctx, t, maxWidth);
+}
+
 function themeColors(theme: CardOptions["theme"]) {
   if (theme === "warm") return { bg: "#fbf1df", ink: "#2f2924", sub: "#8a6a52", accent: "#b5502f", line: "#ead9bf" };
   if (theme === "lined") return { bg: "#fffdf8", ink: "#2b2b2b", sub: "#8b847a", accent: "#b5502f", line: "#ece3d4" };
@@ -81,7 +110,7 @@ export function renderCards(
     if (b.kind === "title") {
       const size = Math.round(60 * opt.fontScale);
       measure.font = "700 " + size + "px " + FONT_SERIF;
-      wrap(measure, b.text, maxW).forEach((t, k) =>
+      wrapTitle(measure, b.text, maxW).forEach((t, k) =>
         lines.push({ text: t, kind: "title", size, lh: Math.round(size * 1.45), font: "700 " + size + "px " + FONT_SERIF, color: colors.ink, gapBefore: k === 0 ? 0 : 0 }),
       );
     } else if (b.kind === "cover") {

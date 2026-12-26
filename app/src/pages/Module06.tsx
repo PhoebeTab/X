@@ -8,7 +8,7 @@ const POST = "https://x.com/PhoebeTab/status/2135358663724552333";
 const steps: StepDef[] = [
   { id: "s1", name: "小事改三版四句对白", desc: "把一件生活小事，改成三版四句对白，让一只嘴硬的猫自己露馅。", prompt: (_g, i: Inputs06) => p06s1(i), demo: (_g, i: Inputs06) => demo06s1(i) },
   { id: "s2", name: "首帧图提示词", desc: "按选定的对白写首帧图提示词，9:16 竖版，下方留出加字幕的位置。", prompt: (g, i: Inputs06) => p06s2(i, g("s1")), demo: () => demo06s2() },
-  { id: "s3", name: "前十秒视频与续拍提示词", desc: "写前十秒视频提示词，再写一段接在后面的续拍提示词。", prompt: (g) => p06s3(g("s1"), g("s2")), demo: () => demo06s3() },
+  { id: "s3", name: "前十秒视频与续拍提示词", desc: "写前十秒视频提示词，再写一段接在后面的续拍提示词。", prompt: (g, i: Inputs06) => p06s3(g("s1"), g("s2"), i.characterCard), demo: () => demo06s3() },
   { id: "s4", name: "科技新闻改写", desc: "挑一条科技新闻，写 150 到 250 字的小红书稿，再给公众号一个小标题和两句导语。不能联网时请贴原文。", prompt: (_g, i: Inputs06) => p06s4(i), demo: (_g, i: Inputs06) => demo06s4(i) },
   { id: "s5", name: "15 天选题表", desc: "先回答四个关于账号的问题，再排第 1 到第 15 天的选题。", prompt: (_g, i: Inputs06) => p06s5(i), demo: (_g, i: Inputs06) => demo06s5(i) },
   { id: "s6", name: "同题双平台稿件", desc: "同一个选题，分别写小红书版和公众号版，两边都能独立跟着做完。", prompt: (_g, i: Inputs06) => p06s6(i), demo: (_g, i: Inputs06) => demo06s6(i) },
@@ -47,6 +47,11 @@ export function Module06() {
       renderInputs={(inputs, setInputs) => (
         <>
           <h3>先说说今天的素材</h3>
+          <div className="field">
+            <label>两只猫固定角色卡</label>
+            <textarea rows={4} value={inputs.characterCard} onChange={(e) => setInputs({ characterCard: e.target.value })} />
+            <p style={{ margin: "6px 0 0", fontSize: 12.5, color: "var(--muted)" }}>这张卡会自动带进对白、首帧图和视频提示词，两只猫的长相就不会一步一变。可以按你的猫改。</p>
+          </div>
           <div className="field">
             <label>一件生活小事</label>
             <input type="text" value={inputs.moment} placeholder="比如：下班回家，一只猫说自己今天什么零食都没吃" onChange={(e) => setInputs({ moment: e.target.value })} />

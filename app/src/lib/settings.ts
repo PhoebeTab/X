@@ -6,16 +6,66 @@ export interface ProviderPreset {
   name: string;
   baseUrl: string;
   model: string;
+  /** 常用模型，从新到旧。空数组表示直接手填 */
+  models: string[];
   hint: string;
 }
 
 export const PROVIDERS: ProviderPreset[] = [
-  { id: "openai", name: "OpenAI", baseUrl: "https://api.openai.com/v1", model: "gpt-4o", hint: "填你自己的 OpenAI API Key" },
-  { id: "deepseek", name: "DeepSeek", baseUrl: "https://api.deepseek.com/v1", model: "deepseek-chat", hint: "填你自己的 DeepSeek API Key" },
-  { id: "gemini", name: "Gemini（兼容接口）", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-2.5-flash", hint: "在 Google AI Studio 申请 API Key" },
-  { id: "grok", name: "Grok（xAI）", baseUrl: "https://api.x.ai/v1", model: "grok-3", hint: "填你自己的 xAI API Key" },
-  { id: "openrouter", name: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", model: "openai/gpt-4o", hint: "一个 Key 可以切换多家模型" },
-  { id: "custom", name: "自定义兼容接口", baseUrl: "", model: "", hint: "任何兼容 OpenAI 格式的接口都可以" },
+  {
+    id: "openai",
+    name: "OpenAI",
+    baseUrl: "https://api.openai.com/v1",
+    model: "gpt-6.3-astra",
+    models: ["gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna", "gpt-5.4", "gpt-5.2", "gpt-4.1", "gpt-4.1-mini", "gpt-4o"],
+    hint: "填你自己的 OpenAI API Key",
+  },
+  {
+    id: "deepseek",
+    name: "DeepSeek",
+    baseUrl: "https://api.deepseek.com/v1",
+    model: "deepseek-flash",
+    models: ["deepseek-flash", "deepseek-v4-pro", "deepseek-v4-flash", "deepseek-chat", "deepseek-reasoner"],
+    hint: "填你自己的 DeepSeek API Key",
+  },
+  {
+    id: "gemini",
+    name: "Gemini（兼容接口）",
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+    model: "gemini-4-carbon",
+    models: ["gemini-4-carbon", "gemini-4-neon", "gemini-helium", "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.0-flash"],
+    hint: "在 Google AI Studio 申请 API Key",
+  },
+  {
+    id: "grok",
+    name: "Grok（xAI）",
+    baseUrl: "https://api.x.ai/v1",
+    model: "grok-4.7",
+    models: ["grok-4.7", "grok-4.6", "grok-4.5", "grok-4", "grok-3", "grok-3-mini"],
+    hint: "填你自己的 xAI API Key",
+  },
+  {
+    id: "openrouter",
+    name: "OpenRouter",
+    baseUrl: "https://openrouter.ai/api/v1",
+    model: "openai/gpt-6.3-astra",
+    models: [
+      "openai/gpt-6.3-astra",
+      "openai/gpt-6.2-sol",
+      "anthropic/claude-opus-5.6",
+      "anthropic/claude-sonnet-5.6",
+      "google/gemini-helium",
+      "google/gemini-4-neon",
+      "x-ai/grok-4.7",
+      "deepseek/deepseek-v4.1-flash",
+      "openai/gpt-5.2",
+      "anthropic/claude-sonnet-4.5",
+      "google/gemini-2.5-pro",
+      "deepseek/deepseek-chat-v3-0324",
+    ],
+    hint: "一个 Key 可以切换多家模型",
+  },
+  { id: "custom", name: "自定义兼容接口", baseUrl: "", model: "", models: [], hint: "任何兼容 OpenAI 格式的接口都可以" },
 ];
 
 export const MODE_LABEL: Record<RunMode, string> = {

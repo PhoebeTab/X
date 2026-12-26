@@ -5,25 +5,83 @@ import { safeName } from "../lib/util";
 import type { StepCtx } from "./Pipeline";
 import { useSettings } from "./SettingsContext";
 
-function section(text: string, heading: string, stops: string[]) {
-  const i = text.indexOf(heading);
-  if (i < 0) return "";
-  const from = i + heading.length;
-  let end = text.length;
-  for (const s of stops) {
-    const k = text.indexOf(s, from);
-    if (k >= 0 && k < end) end = k;
-  }
-  return text.slice(from, end).trim();
+interface Head {
+  line: number;
+  text: string;
 }
 
+/** 找出像标题的行：Markdown 标题、加粗独占一行、【】括起来的短标题、或「1. 目录页」这类短行 */
+function headings(lines: string[]): Head[] {
+  const out: Head[] = [];
+  lines.forEach((raw, line) => {
+    const t = raw.trim();
+    if (!t) return;
+    const md = /^#{1,6}\s+/.test(t);
+    const bold = /^\*\*[^*]+\*\*\s*[:：]?$/.test(t);
+    const bracket = /^【[^】]{1,20}】\s*[:：]?$/.test(t);
+    const bare = t.replace(/[*#【】\s]/g, "");
+    const plain =
+      !md &&
+      t.length <= 24 &&
+      /^(?:[一二三四五六七八九十\d]+\s*[、.．)）]\s*)?(?:故事集总封面|总封面|封面|目录页?|阅读说明|卷首.*|过渡页.*|上架文案|商品.*)$/.test(bare);
+    if (md || bold || bracket || plain) {
+      const text = t.replace(/^#{1,6}\s+/, "").replace(/\*\*/g, "").replace(/^【/, "").replace(/】\s*[:：]?$/, "").replace(/[:：]$/, "").trim();
+      out.push({ line, text });
+    }
+  });
+  return out;
+}
+
+function cleanLine(l: string) {
+  return l
+    .replace(/^\s*>\s?/, "")
+    .replace(/\*\*/g, "")
+    .replace(/^#{1,6}\s+/, "")
+    .trim();
+}
+
+/** 按标题关键词取一段内容，兼容不同标题级别和写法 */
+function sectionBy(text: string, keys: RegExp, notKeys?: RegExp): string {
+  const lines = text.replace(/\r/g, "").split("\n");
+  const hs = headings(lines);
+  const hit = hs.find((h) => keys.test(h.text) && !(notKeys && notKeys.test(h.text)));
+  if (!hit) return "";
+  const next = hs.find((h) => h.line > hit.line);
+  return lines
+    .slice(hit.line + 1, next ? next.line : lines.length)
+    .map(cleanLine)
+    .filter((l) => l && !/^[-*_]{3,}$/.test(l))
+    .join("\n")
+    .trim();
+}
+
+function field(text: string, names: string[]): string {
+  for (const n of names) {
+    const re = new RegExp("(?:^|\\n)\\s*(?:[-*+]\\s+)?(?:\\*\\*)?" + n + "(?:\\*\\*)?\\s*[：:]\\s*(?:\\*\\*)?([^\\n]+)");
+    const m = text.match(re);
+    if (m) return m[1].replace(/\*\*/g, "").trim();
+  }
+  return "";
+}
+
+const PANEL_MARK = /【\s*图\s*\d+\s*】|【\s*图号\s*】|^[ \t]*(?:#{1,4}[ \t]*)?(?:\*\*)?图\s*\d+\s*(?:（[^）]*）)?\s*(?:\*\*)?[ \t]*$/gm;
+
 function parsePanels(sb: string) {
-  const parts = sb.split(/【图\s*\d+】/).slice(1);
-  return parts.map((p) => {
-    const big = p.match(/【图上大字】([^\n]*)/)?.[1]?.trim() ?? "";
-    const cap = p.match(/【图上配文】([^\n]*)/)?.[1]?.trim() ?? "";
-    return { big, cap };
-  }).filter((p) => p.big || p.cap);
+  const text = sb.replace(/\r/g, "");
+  // 支持【图 1】，也支持实测里出现的【图号】图 1（封面）
+  const marks: { s: number; e: number }[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = PANEL_MARK.exec(text))) marks.push({ s: m.index, e: m.index + m[0].length });
+  const grab = (p: string, name: string) => {
+    const mm =
+      p.match(new RegExp("【\\s*" + name + "[^】]*】\\s*(?:\\*\\*)?([^\\n]*)")) ||
+      p.match(new RegExp("(?:^|\\n)\\s*(?:[-*+]\\s+)?(?:\\*\\*)?" + name + "(?:\\*\\*)?\\s*[：:]\\s*([^\\n]*)"));
+    return mm ? mm[1].replace(/\*\*/g, "").trim() : "";
+  };
+  return marks
+    .map((mk, k) => text.slice(mk.e, k + 1 < marks.length ? marks[k + 1].s : text.length))
+    .map((p) => ({ big: grab(p, "图上大字"), cap: grab(p, "图上配文") }))
+    .filter((p) => p.big || p.cap);
 }
 
 function readFile(f: File): Promise<HTMLImageElement> {
@@ -51,13 +109,23 @@ export function StoryPdf({ ctx, person }: { ctx: StepCtx; person: string }) {
 
   const pages = useMemo<StoryPage[]>(() => {
     const panels = parsePanels(sb);
-    const coverSec = section(pack, "故事集总封面", ["## 目录页", "## 阅读说明"]);
-    const title = coverSec.match(/主标题：(.+)/)?.[1]?.trim() || (person || "李白") + "的一生";
-    const subtitle = coverSec.match(/副标题：(.+)/)?.[1]?.trim() || "";
-    const back = coverSec.match(/封底导语：(.+)/)?.[1]?.trim() || "";
-    const toc = section(pack, "## 目录页", ["## 阅读说明"]).split("\n").map((l) => l.trim()).filter(Boolean);
-    const note = section(pack, "## 阅读说明", ["## 过渡页短句", "## 上架文案"]);
-    const transitions = section(pack, "## 过渡页短句", ["## 上架文案"]).split("\n").map((l) => l.replace(/^\d+\s*到\s*\d+：/, "").trim()).filter(Boolean);
+    const coverSec = sectionBy(pack, /封面/, /主图|商品/);
+    const title =
+      field(coverSec, ["主标题", "封面主标题", "标题"]) ||
+      field(pack, ["主标题"]) ||
+      (coverSec.split("\n").map((l) => l.replace(/^[-*+]\s+/, "").trim()).find((l) => l && !/[：:]/.test(l) && l.length <= 30) ?? "") ||
+      (person || "李白") + "的一生";
+    const subtitle = field(coverSec, ["副标题", "封面副标题"]) || field(pack, ["副标题"]);
+    const back = field(coverSec, ["封底导语", "封底", "导语"]) || field(pack, ["封底导语"]);
+    const toc = sectionBy(pack, /目录/, /详情|商品/)
+      .split("\n")
+      .map((l) => l.replace(/^[-*+]\s+/, "").trim())
+      .filter(Boolean);
+    const note = sectionBy(pack, /阅读说明|卷首/);
+    const transitions = sectionBy(pack, /过渡/)
+      .split("\n")
+      .map((l) => l.replace(/^[-*+]\s+/, "").replace(/^(?:第\s*)?\d+\s*(?:到|至|→|->)\s*\d+\s*(?:篇|个故事)?\s*[：:、.]?\s*/, "").trim())
+      .filter(Boolean);
 
     const out: StoryPage[] = [];
     out.push({ kind: "cover", title, subtitle, footer: "竖屏故事集", image: cover });

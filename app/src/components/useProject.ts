@@ -17,9 +17,11 @@ export interface ProjectState<I> {
 }
 
 export function useProject<I extends object>(key: string, defaults: I, firstStep: string) {
-  const [state, setState] = useState<ProjectState<I>>(() =>
-    loadJSON<ProjectState<I>>(key, { inputs: defaults, steps: {}, current: firstStep }),
-  );
+  const [state, setState] = useState<ProjectState<I>>(() => {
+    const saved = loadJSON<ProjectState<I>>(key, { inputs: defaults, steps: {}, current: firstStep });
+    // 以后新增的输入项，用默认值补上，避免旧存档里缺字段
+    return { ...saved, inputs: { ...defaults, ...(saved.inputs ?? {}) } };
+  });
   useEffect(() => {
     saveJSON(key, state);
   }, [key, state]);
