@@ -1,0 +1,46 @@
+name: Sync updates from PhoebeTab/X
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    name: Sync from PhoebeTab/X
+    if: github.repository != 'PhoebeTab/X'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout this repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+
+      - name: Pull updates from PhoebeTab/X
+        run: |
+          set -euo pipefail
+          git fetch --no-tags https://github.com/PhoebeTab/X.git main
+          SHORT_SHA="$(git rev-parse --short FETCH_HEAD)"
+          echo "Upstream PhoebeTab/X main is at ${SHORT_SHA}"
+
+          # 只同步应用和教程文件，不碰 .github/workflows/，默认 GITHUB_TOKEN 就能推送
+          git rm -rf -q --ignore-unmatch app tutorials
+          for f in package.json package-lock.json vercel.json README.md .gitignore; do
+            if git cat-file -e "FETCH_HEAD:${f}" 2>/dev/null; then
+              git checkout FETCH_HEAD -- "${f}"
+            fi
+          done
+          git checkout FETCH_HEAD -- app tutorials
+
+          if git diff --cached --quiet; then
+            echo "Already up to date with PhoebeTab/X."
+            exit 0
+          fi
+
+          git diff --cached --stat
+          git config user.name "PhoebeTab Sync Bot"
+          git config user.email "373931392+PhoebeTab@users.noreply.github.com"
+          git commit -q -m "Sync updates from PhoebeTab/X (${SHORT_SHA})"
+          git push origin HEAD:main

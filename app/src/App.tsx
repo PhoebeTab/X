@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Footer, Header } from "./components/Header";
 import { SettingsModal } from "./components/SettingsModal";
 import { SettingsProvider } from "./components/SettingsContext";
+import { UpdateNotice } from "./components/UpdateNotice";
+import { VersionProvider } from "./lib/useVersionCheck";
 import { Home } from "./pages/Home";
 import { Module01 } from "./pages/Module01";
 import { Module02 } from "./pages/Module02";
@@ -39,10 +41,13 @@ function Routes() {
 export default function App() {
   return (
     <SettingsProvider>
+      <VersionProvider>
       <Header />
+      <UpdateNotice />
       <Routes />
       <Footer />
       <SettingsModal />
+      </VersionProvider>
     </SettingsProvider>
   );
 }

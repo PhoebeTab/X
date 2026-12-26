@@ -22,6 +22,14 @@
 npm install && npm run dev
 ```
 
+### 自动更新
+
+点 Deploy with Vercel 部署后，你的仓库里会自带一个更新脚本 `Sync updates from PhoebeTab/X`。它平时不跑定时任务，不占 GitHub 额度，只有你手动点的时候才会运行，也不用配任何密钥。
+
+打开工作台时，页面会自动检查有没有新版本。发现新版本时，顶部会出现「发现新版本 vX.Y.Z」的提示。这时打开你自己 GitHub 仓库的 **Actions** 标签页，如果 GitHub 提示需要确认，先点一下开启，再点 **Sync updates from PhoebeTab/X → Run workflow**，就能马上同步最新的教程和工作台。同步完成后，Vercel 大约 1 分钟会自动重新部署。
+
+想看看当前版本，可以点右上角的「模型设置」，最下面的「版本与更新」里有当前版本号和「检查更新」按钮。
+
 ## 教程目录
 
 | 篇目 | 标题 | 这篇讲什么 | 完整版 | X 原文 |

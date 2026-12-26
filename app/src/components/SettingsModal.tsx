@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { PROVIDERS, WEB_CHATS, type ProviderId, type RunMode, type Settings } from "../lib/settings";
 import { useSettings } from "./SettingsContext";
+import { useVersionCheck } from "../lib/useVersionCheck";
+import { UPDATE_SECTION_ID } from "./UpdateNotice";
 
 const MODES: { id: RunMode; name: string; desc: string }[] = [
   { id: "demo", name: "演示模式", desc: "什么都不用准备，每一步都给你看我准备好的样稿，先把流程点一遍。" },
@@ -13,6 +15,7 @@ export function SettingsModal() {
   const [draft, setDraft] = useState<Settings>(settings);
   const [showKey, setShowKey] = useState(false);
   const [customModel, setCustomModel] = useState(false);
+  const ver = useVersionCheck();
 
   useEffect(() => {
     if (settingsOpen) {
@@ -195,6 +198,33 @@ export function SettingsModal() {
               </div>
             </div>
           )}
+
+          <div className="divider" />
+
+          <div className="update-box" id={UPDATE_SECTION_ID}>
+            <div className="update-box-head">
+              <div>
+                <b>版本与更新</b>
+                <span className="update-cur">当前版本 v{ver.current}</span>
+              </div>
+              <button className="btn btn-sm" disabled={ver.checking} onClick={() => void ver.check(true)}>
+                {ver.checking ? "检查中…" : "检查更新"}
+              </button>
+            </div>
+            {ver.hasUpdate && ver.latest ? (
+              <div className="update-status update-status-new">发现新版本 v{ver.latest}</div>
+            ) : ver.checked && !ver.checking && ver.failed ? (
+              <div className="update-status">暂时没查到最新版本，可能是网络不通，不影响使用。</div>
+            ) : ver.checked && !ver.checking && ver.latest ? (
+              <div className="update-status">已经是最新版本。</div>
+            ) : null}
+            <p className="update-help">
+              用 Vercel 部署的话，你的仓库里自带一个更新脚本。平时不跑定时任务，不占 GitHub 额度；打开工作台时会自动检查新版本。
+            </p>
+            <p className="update-help">
+              需要更新时，打开你自己 GitHub 仓库的 <code>Actions</code> 标签页（如果 GitHub 提示要确认，先点一下开启），再点 <code>Sync updates from PhoebeTab/X</code> → <code>Run workflow</code>。同步完成后，Vercel 大约 1 分钟会自动重新部署。
+            </p>
+          </div>
         </div>
         <div className="modal-foot">
           <button

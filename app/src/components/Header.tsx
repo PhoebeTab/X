@@ -1,5 +1,7 @@
 import { MODE_LABEL } from "../lib/settings";
 import { useSettings } from "./SettingsContext";
+import { useVersionCheck } from "../lib/useVersionCheck";
+import { scrollToUpdateSection } from "./UpdateNotice";
 
 export const X_URL = "https://x.com/PhoebeTab";
 export const GH_URL = "https://github.com/PhoebeTab/X";
@@ -10,6 +12,7 @@ export function modeBadgeClass(mode: string) {
 
 export function Header() {
   const { mode, openSettings } = useSettings();
+  const { hasUpdate, latest } = useVersionCheck();
   return (
     <header className="topbar">
       <div className="wrap topbar-in">
@@ -21,6 +24,18 @@ export function Header() {
           </span>
         </a>
         <div className="top-actions">
+          {hasUpdate && latest && (
+            <button
+              className="update-pill"
+              onClick={() => {
+                openSettings();
+                scrollToUpdateSection();
+              }}
+              title="看看怎么更新"
+            >
+              发现新版本 v{latest}
+            </button>
+          )}
           <a className="top-link" href={X_URL} target="_blank" rel="noreferrer">X 主页</a>
           <a className="top-link" href={GH_URL} target="_blank" rel="noreferrer">GitHub</a>
           <button
