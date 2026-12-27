@@ -48,7 +48,7 @@ export function useRunner() {
       setStreamText("");
       try {
         if (web) {
-          setError("现在是网页会员模式。先点「一键复制本步提示词」，去聊天窗口拿到回复，再贴回下面的框里。");
+          setError("现在用的是「你自己的 AI 订阅」模式。先点「一键复制本步提示词」，去聊天窗口拿到回复，再贴回下面的框里。");
           return;
         }
         if (demo) {

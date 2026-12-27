@@ -29,7 +29,7 @@ export function Home() {
           <div className="eyebrow">01 到 07 教程 · 七合一写作工作台</div>
           <h1>嗨，我是 Phoebe。<br />教程在仓库里，步骤也做成了这个小工作台。</h1>
           <p>这个仓库放着「Phoebe 的 AI 小副业」01 到 07 篇长文教程。旁边这个工作台，把七篇里的写稿步骤做成了可以自己部署的页面，一键部署到 Vercel，或者在本地运行都行。</p>
-          <p>没有 API Key 也能用。开网页会员模式，复制每一步拼好的提示词，去你常用的聊天窗口问，再把回复贴回来。想先看看流程，就用演示模式。</p>
+          <p>没有 API Key 也能用。切到「你自己的 AI 订阅」，复制每一步拼好的提示词，去你平时用的 AI 聊天窗口问，再把回复贴回来。想先看看流程，就用演示模式。</p>
           <div style={{ display: "flex", gap: 10, marginTop: 16, flexWrap: "wrap" }}>
             <a className="btn btn-primary" href="#/01">从 01 番茄短篇开始</a>
             <a className="btn" href="https://github.com/PhoebeTab/X#教程目录" target="_blank" rel="noreferrer">看 01 到 07 教程</a>
@@ -40,7 +40,7 @@ export function Home() {
           <h3>三种用法</h3>
           <ol>
             <li>演示模式：每一步给出样稿，先把流程点一遍。</li>
-            <li>网页会员模式：不用 API Key。复制本步提示词，去 ChatGPT、Grok、Gemini 或 DeepSeek 的网页问，把回复贴回来。</li>
+            <li>你自己的 AI 订阅（免 API Key）：不用买接口。复制本步提示词，去 ChatGPT、Grok、Gemini 或 DeepSeek 的网页问，把回复贴回来。</li>
             <li>API 模式：填上你自己的接口，直接在这里生成。</li>
           </ol>
           <p style={{ margin: "8px 0 0" }}>裁封面、排卡片、导出竖屏 PDF 和公众号贴图，都在浏览器里完成，不用 Key。</p>

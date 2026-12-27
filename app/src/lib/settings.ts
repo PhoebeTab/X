@@ -70,7 +70,7 @@ export const PROVIDERS: ProviderPreset[] = [
 
 export const MODE_LABEL: Record<RunMode, string> = {
   demo: "演示模式",
-  web: "网页会员模式",
+  web: "自己的 AI 订阅",
   api: "API 模式",
 };
 

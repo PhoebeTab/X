@@ -3,7 +3,7 @@ import { copyText } from "../lib/util";
 import { modeBadgeClass } from "./Header";
 import { useSettings } from "./SettingsContext";
 
-/** 网页会员模式下，每一步顶部的复制提示词区域 */
+/** 使用自己的 AI 订阅（免 API Key）时，每一步顶部的复制提示词区域 */
 export function WebStepBar({ prompt }: { prompt: string }) {
   const { toast } = useSettings();
   return (

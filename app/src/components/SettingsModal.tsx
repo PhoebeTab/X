@@ -6,7 +6,7 @@ import { UPDATE_SECTION_ID } from "./UpdateNotice";
 
 const MODES: { id: RunMode; name: string; desc: string }[] = [
   { id: "demo", name: "演示模式", desc: "什么都不用准备，每一步都给你看我准备好的样稿，先把流程点一遍。" },
-  { id: "web", name: "网页会员模式（免 API Key）", desc: "你有 ChatGPT、Grok、Gemini 或 DeepSeek 的网页会员，但没有 API Key。复制提示词去聊天窗口，再把回复贴回来。" },
+  { id: "web", name: "你自己的 AI 订阅（免 API Key）", desc: "直接用你自己平时的 ChatGPT、Grok、Gemini 或 DeepSeek 网页聊天（不用 API Key）。复制提示词去问，再把回复贴回来。" },
   { id: "api", name: "API 接口模式", desc: "填上你自己的 API Key，在工作台里直接点「运行这一步」。" },
 ];
 
@@ -162,7 +162,7 @@ export function SettingsModal() {
                   })()}
                 </div>
               </div>
-              {!draft.apiKey.trim() && <div className="notice" style={{ marginBottom: 12 }}>还没填 Key。没有 Key 的话，可以先用网页会员模式或演示模式。</div>}
+              {!draft.apiKey.trim() && <div className="notice" style={{ marginBottom: 12 }}>还没填 Key。没有 Key 的话，可以先用「你自己的 AI 订阅」或演示模式。</div>}
             </>
           )}
 
