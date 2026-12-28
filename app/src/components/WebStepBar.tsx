@@ -1,20 +1,14 @@
 import { MODE_LABEL, WEB_CHATS } from "../lib/settings";
-import { copyText } from "../lib/util";
 import { modeBadgeClass } from "./Header";
 import { useSettings } from "./SettingsContext";
+import { CopyPromptButton } from "./Bits";
 
 /** 使用自己的 AI 订阅（免 API Key）时，每一步顶部的复制提示词区域 */
 export function WebStepBar({ prompt }: { prompt: string }) {
-  const { toast } = useSettings();
   return (
     <div className="web-step">
       <div className="web-step-main">
-        <button
-          className="btn btn-primary btn-lg"
-          onClick={async () => toast((await copyText(prompt)) ? "本步提示词已复制，去聊天窗口粘贴就行" : "复制失败，可以手动选中复制")}
-        >
-          一键复制本步提示词
-        </button>
+        <CopyPromptButton prompt={prompt} />
         <span className="web-step-hint">提示词已经把你填的内容和前面几步的结果拼好了。</span>
       </div>
       <div className="chat-links">

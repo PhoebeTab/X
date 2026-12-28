@@ -20,7 +20,7 @@ const steps: StepDef[] = [
     desc: "在浏览器里把封面、目录和 8 图排成竖屏页面，导出 PDF。可以上传自己生成的插图。",
     kind: "local",
     render: (ctx) => <StoryPdf ctx={ctx} person={String(ctx.inputs.person || "")} />,
-    doneWhen: () => false,
+    doneWhen: (g) => !!g("s6").trim(),
   },
 ];
 

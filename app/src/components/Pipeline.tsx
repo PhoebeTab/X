@@ -5,6 +5,9 @@ import { downloadZip, type ZipEntry } from "../lib/zip";
 import { modeBadgeClass } from "./Header";
 import { useSettings } from "./SettingsContext";
 import { useProject, useRunner } from "./useProject";
+import { CopyPromptButton, DoneStamp, PhoebeNote } from "./Bits";
+import { noteFor } from "../lib/notes";
+import { clearMarks, isMarked } from "../lib/marks";
 
 export interface StepDef {
   id: string;
@@ -53,7 +56,7 @@ export function Pipeline<I extends object>(props: PipelineProps<I>) {
   const out = get(cur.id);
   const isLocal = cur.kind === "local";
   const isRunning = runner.running === cur.id;
-  const isDone = (s: StepDef) => (s.doneWhen ? s.doneWhen(get) : !!get(s.id).trim());
+  const isDone = (s: StepDef) => (s.doneWhen ? s.doneWhen(get) : !!get(s.id).trim()) || isMarked(storageKey + ":" + s.id);
   const doneCount = steps.filter(isDone).length;
 
   const prompt = useMemo(() => (cur.prompt ? cur.prompt(get, state.inputs) : ""), [cur, state.steps, state.inputs]);
@@ -65,6 +68,7 @@ export function Pipeline<I extends object>(props: PipelineProps<I>) {
 
   const runStep = () => {
     if (!cur.prompt) return;
+    if (out.trim() && !window.confirm("这一步已经有内容了。重新运行会覆盖现在的内容，要继续吗？")) return;
     runner.run(cur.id, cur.prompt(get, state.inputs), () => (cur.demo ? cur.demo!(get, state.inputs) : ""), (text, isDemo) => setOutput(cur.id, text, isDemo));
   };
 
@@ -131,14 +135,14 @@ export function Pipeline<I extends object>(props: PipelineProps<I>) {
 
       <div className="layout">
         <aside className="side">
-          <div className="panel panel-pad">
+          <div className="panel panel-pad side-progress">
             <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "var(--ink-2)", marginBottom: 8 }}>
               <span>进度</span>
               <span>{doneCount} / {steps.length} 步</span>
             </div>
             <div className="progress"><i style={{ width: (doneCount / steps.length) * 100 + "%" }} /></div>
           </div>
-          <div className="panel">
+          <div className="panel side-steps">
             <ul className="steps">
               {steps.map((s, i) => {
                 const done = isDone(s);
@@ -156,7 +160,7 @@ export function Pipeline<I extends object>(props: PipelineProps<I>) {
               })}
             </ul>
           </div>
-          <div className="panel panel-pad" style={{ fontSize: 13, color: "var(--ink-2)" }}>
+          <div className="panel panel-pad side-mode" style={{ fontSize: 13, color: "var(--ink-2)" }}>
             <span className={"badge " + modeBadgeClass(mode)}><span className="dot" />{MODE_LABEL[mode]}</span>
             <p style={{ margin: "8px 0 0" }}>
               {mode === "demo" && "现在每一步给出的都是样稿，方便你先熟悉流程。"}
@@ -178,6 +182,7 @@ export function Pipeline<I extends object>(props: PipelineProps<I>) {
                 <div className="step-kicker">第 {idx + 1} 步 / 共 {steps.length} 步</div>
                 <h2>{cur.name}</h2>
                 <p className="step-desc">{cur.desc}</p>
+                <PhoebeNote text={noteFor(no, cur.id)} />
               </div>
             </div>
 
@@ -188,7 +193,7 @@ export function Pipeline<I extends object>(props: PipelineProps<I>) {
                 {mode === "web" ? (
                   <div className="web-step">
                     <div className="web-step-main">
-                      <button className="btn btn-primary btn-lg" onClick={() => copy(prompt, "本步提示词已复制，去聊天窗口粘贴就行")}>一键复制本步提示词</button>
+<CopyPromptButton prompt={prompt} />
                       <span className="web-step-hint">提示词已经把你填的内容和前面几步的结果拼好了。</span>
                     </div>
                     <div className="chat-links">
@@ -271,7 +276,10 @@ export function Pipeline<I extends object>(props: PipelineProps<I>) {
             <button
               className="btn btn-ghost btn-sm"
               onClick={() => {
-                if (window.confirm("清空 " + no + " 的所有步骤和填写内容？")) reset();
+                if (window.confirm("清空 " + no + " 的所有步骤和填写内容？")) {
+                  reset();
+                  clearMarks(storageKey + ":");
+                }
               }}
             >
               重新开始 {no}
@@ -280,6 +288,7 @@ export function Pipeline<I extends object>(props: PipelineProps<I>) {
           </div>
         </section>
       </div>
+      <DoneStamp show={doneCount === steps.length && steps.length > 0} />
     </main>
   );
 }

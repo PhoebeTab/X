@@ -4,6 +4,9 @@ import { canvasesToPdf, renderStoryPage, type StoryPage } from "../lib/pdfPages"
 import { safeName } from "../lib/util";
 import type { StepCtx } from "./Pipeline";
 import { useSettings } from "./SettingsContext";
+import { Lightbox } from "./Bits";
+import { demo05s3, demo05s5 } from "../data/demo05";
+import type { Inputs05 } from "../data/prompts05";
 
 interface Head {
   line: number;
@@ -106,8 +109,15 @@ export function StoryPdf({ ctx, person }: { ctx: StepCtx; person: string }) {
   const [urls, setUrls] = useState<string[]>([]);
   const [canvases, setCanvases] = useState<HTMLCanvasElement[]>([]);
   const [busy, setBusy] = useState(false);
+  const [zoom, setZoom] = useState("");
+
+  const demoInputs = ctx.inputs as unknown as Inputs05;
+  const storyboard = sb.trim() ? sb : demo05s3({ ...demoInputs, person: String(demoInputs.person || person || "李白") });
+  const packText = pack.trim() ? pack : demo05s5({ ...demoInputs, person: String(demoInputs.person || person || "李白") });
 
   const pages = useMemo<StoryPage[]>(() => {
+    const sb = storyboard;
+    const pack = packText;
     const panels = parsePanels(sb);
     const coverSec = sectionBy(pack, /封面/, /主图|商品/);
     const title =
@@ -137,7 +147,7 @@ export function StoryPdf({ ctx, person }: { ctx: StepCtx; person: string }) {
     if (transitions[0] && panels.length) out.push({ kind: "transition", text: transitions[0] });
     out.push({ kind: "end", text: back || "谢谢你看到这里。" });
     return out;
-  }, [pack, sb, person, images, cover]);
+  }, [packText, storyboard, person, images, cover]);
 
   useEffect(() => {
     let alive = true;
@@ -169,6 +179,7 @@ export function StoryPdf({ ctx, person }: { ctx: StepCtx; person: string }) {
     setBusy(true);
     try {
       await canvasesToPdf(canvases, safeName((person || "李白") + "-竖屏故事集") + ".pdf");
+      ctx.setOutput("s6", "已导出");
       toast("PDF 已导出，共 " + canvases.length + " 页");
     } catch (e) {
       toast("导出失败：" + (e as Error).message);
@@ -181,7 +192,7 @@ export function StoryPdf({ ctx, person }: { ctx: StepCtx; person: string }) {
 
   return (
     <div className="tool">
-      {!ready && <div className="notice">第 3 步还没有 8 图分镜。可以先回去完成第 3 步，或者先看看演示排版。</div>}
+      {!ready && <div className="notice">第 3 步还没有 8 图分镜，下面先用演示样稿排出完整的封面、目录和 8 图。完成第 3 步后会换成你的版本。</div>}
       <div className="tool-row">
         <label className="btn">
           上传封面图（可选）
@@ -196,14 +207,17 @@ export function StoryPdf({ ctx, person }: { ctx: StepCtx; person: string }) {
       <p style={{ margin: 0, fontSize: 13.5, color: "var(--ink-2)" }}>
         每一页都先在浏览器里画成图片，再放进 PDF，所以中文字不会乱码。没上传插图时，画面位置会先用淡色底代替。这里演示的是封面、阅读说明、目录、免费篇 8 图、过渡页和封底。
       </p>
-      <div className="pdf-pages">
+      <div className="pdf-pages paper-preview">
         {urls.map((u, i) => (
           <figure key={u}>
-            <img src={u} alt={"第 " + (i + 1) + " 页"} />
+            <button className="pdf-thumb" onClick={() => setZoom(u)} aria-label={"放大第 " + (i + 1) + " 页"}>
+              <img src={u} alt={"第 " + (i + 1) + " 页"} />
+            </button>
             <figcaption>第 {i + 1} 页</figcaption>
           </figure>
         ))}
       </div>
+      {zoom && <Lightbox src={zoom} alt="放大预览" onClose={() => setZoom("")} />}
     </div>
   );
 }

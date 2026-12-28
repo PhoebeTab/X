@@ -17,8 +17,8 @@ const steps: StepDef[] = [
     name: "剪辑指引",
     desc: "视频剪辑和发布的具体做法，教程 06 里写得更细，这里放上链接。",
     kind: "local",
-    doneWhen: () => false,
-    render: () => (
+    doneWhen: (g) => !!g("s7").trim(),
+    render: (ctx) => (
       <div className="tool">
         <p style={{ margin: 0 }}>
           前十秒拍好以后，后面怎么续拍、怎么剪、怎么配字幕，教程 06 里有一步步的说明。工作台只负责把对白和提示词准备好，剪辑和发布由你自己来。
@@ -26,6 +26,9 @@ const steps: StepDef[] = [
         <div className="tool-row">
           <a className="btn" href={TUTORIAL} target="_blank" rel="noreferrer">看教程 06 的剪辑部分</a>
           <a className="btn" href={POST} target="_blank" rel="noreferrer">X 原文</a>
+          <button className="btn btn-primary" onClick={() => ctx.setOutput("s7", "已看过")}>
+            {ctx.get("s7").trim() ? "这一步已记下" : "这一步看过了"}
+          </button>
         </div>
       </div>
     ),

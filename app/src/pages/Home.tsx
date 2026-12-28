@@ -1,6 +1,7 @@
 import { modeBadgeClass } from "../components/Header";
 import { useSettings } from "../components/SettingsContext";
 import { MODE_LABEL } from "../lib/settings";
+import { moduleProgress } from "../lib/progress";
 
 interface ModuleCard {
   no: string;
@@ -28,6 +29,7 @@ export function Home() {
         <div>
           <div className="eyebrow">01 到 07 教程 · 七合一写作工作台</div>
           <h1>嗨，我是 Phoebe。<br />教程在仓库里，步骤也做成了这个小工作台。</h1>
+          <p className="hero-intro">一个爱折腾 AI 的女生，认真生活，努力偷懒。</p>
           <p>这个仓库放着「Phoebe 的 AI 小副业」01 到 07 篇长文教程。旁边这个工作台，把七篇里的写稿步骤做成了可以自己部署的页面，一键部署到 Vercel，或者在本地运行都行。</p>
           <p>没有 API Key 也能用。切到「你自己的 AI 订阅」，复制每一步拼好的提示词，去你平时用的 AI 聊天窗口问，再把回复贴回来。想先看看流程，就用演示模式。</p>
           <div style={{ display: "flex", gap: 10, marginTop: 16, flexWrap: "wrap" }}>
@@ -63,12 +65,12 @@ export function Home() {
           <a className="card" key={m.no} href={m.href}>
             <div className="card-top">
               <span className="card-no">{m.no}</span>
-              <span className="badge badge-live"><span className="dot" />可以用了</span>
+              <span className={"progress-pill progress-" + moduleProgress(m.no).state}>{moduleProgress(m.no).label}</span>
             </div>
             <h3>{m.title}</h3>
             <p>{m.desc}</p>
             <div className="card-foot">
-              <span>{m.tag}</span>
+              <span className="tag-pill">{m.tag}</span>
               <span className="card-go">打开 →</span>
             </div>
           </a>

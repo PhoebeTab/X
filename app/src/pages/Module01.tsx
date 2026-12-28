@@ -17,6 +17,8 @@ import { demo01Step1, demo01Step2, demo01Step3, demo01Step4, demo01Step5, demo01
 import { generateImage } from "../lib/llm";
 import { copyText, countChars, downloadText } from "../lib/util";
 import { downloadZip } from "../lib/zip";
+import { DoneStamp, EmptyPaper, PhoebeNote } from "../components/Bits";
+import { noteFor } from "../lib/notes";
 
 const TUTORIAL = "https://github.com/PhoebeTab/X/blob/main/tutorials/01-别让AI闲着，跟我一起搞个副业.md";
 const POST = "https://x.com/PhoebeTab/status/2127350933034283319";
@@ -46,14 +48,28 @@ function bodyOf(text: string) {
 }
 
 export function Module01() {
-  const { settings, demo, web, toast } = useSettings();
+  const { settings, demo, web, mode, toast } = useSettings();
   const { state, setInputs, setOutput, setCurrent, reset } = useProject<Inputs01>("m01", DEFAULT_INPUTS_01, "s1");
   const runner = useRunner();
-  const [storyNo, setStoryNo] = useState("001");
+  const [storyNo, setStoryNo] = useState(() => {
+    try {
+      return localStorage.getItem("phoebetab-x:m01-storyNo") || "001";
+    } catch {
+      return "001";
+    }
+  });
   const [coverImg, setCoverImg] = useState("");
   const [coverErr, setCoverErr] = useState("");
   const [coverBusy, setCoverBusy] = useState(false);
 
+  const changeStoryNo = (v: string) => {
+    setStoryNo(v);
+    try {
+      localStorage.setItem("phoebetab-x:m01-storyNo", v);
+    } catch {
+      // ignore
+    }
+  };
   const inputs = state.inputs;
   const cur = STEPS.find((s) => s.id === state.current) ?? STEPS[0];
   const idx = STEPS.indexOf(cur);
@@ -93,7 +109,10 @@ export function Module01() {
 
   const prevMissing = idx > 0 && !get(STEPS[idx - 1].id).trim() && !(cur.id === "s7" && draft.trim());
 
-  const runStep = () => runner.run(cur.id, prompt, demoText, (text, isDemo) => setOutput(cur.id, text, isDemo));
+  const runStep = () => {
+    if (out.trim() && !window.confirm("这一步已经有内容了。重新运行会覆盖现在的内容，要继续吗？")) return;
+    runner.run(cur.id, prompt, demoText, (text, isDemo) => setOutput(cur.id, text, isDemo));
+  };
 
   const copy = async (text: string, msg: string) => {
     toast((await copyText(text)) ? msg : "复制失败，可以手动选中复制");
@@ -121,9 +140,21 @@ export function Module01() {
 
   const exportZip = async () => {
     const entries: { name: string; content: string }[] = [];
+    const promptOf = (id: string) => {
+      switch (id) {
+        case "s1": return prompt01Step1(inputs);
+        case "s2": return prompt01Step2(inputs, get("s1"));
+        case "s3": return prompt01Step3(get("s1"), get("s2"));
+        case "s4": return prompt01Step4(inputs, get("s1"), plan, storyNo);
+        case "s5": return prompt01Step5(draft);
+        case "s6": return prompt01Step6(get("s1"), draft, get("s5"));
+        default: return prompt01Step7(inputs, plan, finalDraft);
+      }
+    };
     STEPS.forEach((s, i) => {
       const o = get(s.id);
       if (o.trim()) entries.push({ name: String(i + 1).padStart(2, "0") + "-" + s.name + ".md", content: o.trim() + "\n" });
+      entries.push({ name: "提示词/" + String(i + 1).padStart(2, "0") + "-" + s.name + ".txt", content: promptOf(s.id) });
     });
     await downloadZip("01-番茄短篇-工作台导出", entries);
     toast("已导出 ZIP");
@@ -170,14 +201,14 @@ export function Module01() {
 
       <div className="layout">
         <aside className="side">
-          <div className="panel panel-pad">
+          <div className="panel panel-pad side-progress">
             <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "var(--ink-2)", marginBottom: 8 }}>
               <span>进度</span>
               <span>{doneCount} / {STEPS.length} 步</span>
             </div>
             <div className="progress"><i style={{ width: (doneCount / STEPS.length) * 100 + "%" }} /></div>
           </div>
-          <div className="panel">
+          <div className="panel side-steps">
             <ul className="steps">
               {STEPS.map((s, i) => {
                 const done = !!get(s.id).trim();
@@ -195,7 +226,7 @@ export function Module01() {
               })}
             </ul>
           </div>
-          <ModePanel />
+          <div className="side-mode"><ModePanel /></div>
         </aside>
 
         <section className="main">
@@ -241,6 +272,7 @@ export function Module01() {
                 <div className="step-kicker">第 {idx + 1} 步 / 共 {STEPS.length} 步</div>
                 <h2>{cur.name}</h2>
                 <p className="step-desc">{cur.desc}</p>
+                <PhoebeNote text={noteFor("01", cur.id)} />
               </div>
             </div>
 
@@ -251,7 +283,7 @@ export function Module01() {
                   <div className="toolbar" style={{ paddingTop: 0 }}>
                     <label className="inline-field">
                       写第
-                      <select value={storyNo} onChange={(e) => setStoryNo(e.target.value)}>
+                      <select value={storyNo} onChange={(e) => changeStoryNo(e.target.value)}>
                         {Array.from({ length: Math.max(1, Math.min(20, inputs.count)) }, (_, k) => String(k + 1).padStart(3, "0")).map((n) => (
                           <option key={n} value={n}>{n}</option>
                         ))}
@@ -271,7 +303,7 @@ export function Module01() {
               {cur.id === "s4" && (
                 <label className="inline-field">
                   写第
-                  <select value={storyNo} onChange={(e) => setStoryNo(e.target.value)}>
+                  <select value={storyNo} onChange={(e) => changeStoryNo(e.target.value)}>
                     {Array.from({ length: Math.max(1, Math.min(20, inputs.count)) }, (_, k) => String(k + 1).padStart(3, "0")).map((n) => (
                       <option key={n} value={n}>{n}</option>
                     ))}
@@ -307,12 +339,12 @@ export function Module01() {
               ) : out || web ? (
                 <textarea className="output" value={out} placeholder={web ? "把聊天窗口里的回复贴在这里，可以随意修改。" : ""} onChange={(e) => setOutput(cur.id, e.target.value)} spellCheck={false} />
               ) : (
-                <div className="placeholder-box">
+                <EmptyPaper>
                   <div>
-                    点「运行这一步」，结果会出现在这里。<br />
+                    先从第 1 步开始。点「运行这一步」，结果会出现在这里。<br />
                     结果出来以后可以直接改，下一步会用你改过的版本。
                   </div>
-                </div>
+                </EmptyPaper>
               )}
             </div>
 
@@ -328,6 +360,8 @@ export function Module01() {
                   保存并进入下一步
                 </button>
                 <button className="btn" disabled={!out} onClick={() => copy(out, "这一步的结果已复制")}>复制结果</button>
+                <span className="spacer" />
+                {out && <button className="btn btn-ghost btn-sm" onClick={() => setOutput(cur.id, "")}>清空这一步</button>}
               </div>
             )}
 
@@ -342,7 +376,7 @@ export function Module01() {
               <div style={{ padding: "0 20px 18px" }}>
                 <div className="panel-pad" style={{ border: "1px solid var(--line)", borderRadius: 12, background: "#fdfaf4" }}>
                   <h3>封面</h3>
-                  {settings.imageEnabled && !demo ? (
+                  {settings.imageEnabled && mode === "api" ? (
                     <>
                       <p style={{ margin: "0 0 8px", fontSize: 13.5, color: "var(--ink-2)" }}>已开启生图接口。建议先确认封面提示词，再出图。</p>
                       <button className="btn btn-sm" onClick={makeCover} disabled={coverBusy || !coverPrompt}>{coverBusy ? "正在出图…" : "按封面提示词出图"}</button>
@@ -381,6 +415,7 @@ export function Module01() {
           </div>
         </section>
       </div>
+      <DoneStamp show={doneCount === STEPS.length} />
     </main>
   );
 }

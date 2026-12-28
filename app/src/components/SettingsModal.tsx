@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PROVIDERS, WEB_CHATS, type ProviderId, type RunMode, type Settings } from "../lib/settings";
 import { useSettings } from "./SettingsContext";
 import { useVersionCheck } from "../lib/useVersionCheck";
 import { UPDATE_SECTION_ID } from "./UpdateNotice";
+import { exportBackup, importBackup } from "../lib/backup";
+import { downloadText } from "../lib/util";
 
 const MODES: { id: RunMode; name: string; desc: string }[] = [
   { id: "demo", name: "演示模式", desc: "什么都不用准备，每一步都给你看我准备好的样稿，先把流程点一遍。" },
@@ -16,6 +18,7 @@ export function SettingsModal() {
   const [showKey, setShowKey] = useState(false);
   const [customModel, setCustomModel] = useState(false);
   const ver = useVersionCheck();
+  const fileRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (settingsOpen) {
@@ -224,6 +227,48 @@ export function SettingsModal() {
             <p className="update-help">
               需要更新时，打开你自己 GitHub 仓库的 <code>Actions</code> 标签页（如果 GitHub 提示要确认，先点一下开启），再点 <code>Sync updates from PhoebeTab/X</code> → <code>Run workflow</code>。同步完成后，Vercel 大约 1 分钟会自动重新部署。
             </p>
+          </div>
+
+          <div className="divider" />
+
+          <div className="update-box">
+            <div className="update-box-head">
+              <div>
+                <b>进度备份</b>
+                <span className="update-cur">把这个浏览器里的进度导出成 JSON，换设备时再导回来。</span>
+              </div>
+            </div>
+            <div className="tool-row" style={{ marginTop: 10 }}>
+              <button
+                className="btn btn-sm"
+                onClick={() => {
+                  downloadText(exportBackup(), "Phoebe工作台进度备份.json");
+                  toast("进度备份已导出");
+                }}
+              >
+                导出进度
+              </button>
+              <button className="btn btn-sm" onClick={() => fileRef.current?.click()}>导入进度</button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="application/json,.json"
+                style={{ display: "none" }}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file) return;
+                  if (!window.confirm("导入会替换这个浏览器里现在的工作台进度，要继续吗？")) return;
+                  try {
+                    importBackup(await file.text());
+                    toast("进度已导入，页面马上刷新");
+                    window.setTimeout(() => window.location.reload(), 400);
+                  } catch (err) {
+                    toast((err as Error).message || "导入失败");
+                  }
+                }}
+              />
+            </div>
           </div>
         </div>
         <div className="modal-foot">

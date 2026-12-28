@@ -6,6 +6,8 @@ import { MODE_LABEL, WEB_CHATS } from "../lib/settings";
 import { loadJSON, saveJSON } from "../lib/storage";
 import { copyText, downloadText, sleep } from "../lib/util";
 import { downloadZip } from "../lib/zip";
+import { CopyPromptButton, DoneStamp, PhoebeNote } from "../components/Bits";
+import { noteFor } from "../lib/notes";
 
 const TUTORIAL = "https://github.com/PhoebeTab/X/blob/main/tutorials/03-让bot来做，你出去玩.md";
 const POST = "https://x.com/PhoebeTab/status/2128090731277631746";
@@ -37,7 +39,8 @@ interface State03 {
   readerNo: string;
   log: LogLine[];
   output: string;
-  pending: "" | "plan" | "cover";
+  pending: "" | "plan" | "cover" | "write" | "reader" | "coverwork";
+  pendingNos: string[];
 }
 
 const DEFAULT: State03 = {
@@ -51,6 +54,7 @@ const DEFAULT: State03 = {
   log: [],
   output: "",
   pending: "",
+  pendingNos: [],
 };
 
 const ROLES = [
@@ -205,9 +209,9 @@ export function Module03() {
       patch({ pending: "plan" });
       return;
     }
-    const n = Math.max(1, Math.min(20, s.count));
-    const items: Item[] = Array.from({ length: n }, (_, k) => ({ no: pad(k + 1), title: titles[k % titles.length], status: "待确认" }));
-    setS((cur) => addLog("规划下一批", "项目统筹助手", "规划了 " + n + " 篇，等你确认")({ ...cur, items, planConfirmed: false, output: out, pending: "plan" }));
+    const parsed = parsePlanTitles(out, s.count);
+    const items: Item[] = parsed.map((it) => ({ no: it.no, title: it.title, status: "待确认" }));
+    setS((cur) => addLog("规划下一批", "项目统筹助手", "规划了 " + items.length + " 篇，等你确认")({ ...cur, items, planConfirmed: false, output: out, pending: "plan" }));
   }
 
   function confirmPlan() {
@@ -239,7 +243,10 @@ export function Module03() {
     setActiveRole("writer");
     const demo = "写稿助手回报：这次写了 " + todo.length + " 篇。\n\n" + todo.map((it) => it.no + " " + it.title + "：已存到「" + lib + "/正文/」，稿头附封面提示词，未生成封面图。").join("\n") + "\n\n统筹助手核验：文件名规范，没有覆盖旧稿。\n\n（演示模式的样稿。）";
     const out = await produce(prompts.write + "\n\n本次要写的篇号：" + todo.map((t) => t.no).join("、"), demo);
-    if (out === null) return;
+    if (out === null) {
+      patch({ pending: "write", pendingNos: todo.map((t) => t.no) });
+      return;
+    }
     const nos = new Set(todo.map((t) => t.no));
     setS((cur) =>
       addLog("继续写", "写稿助手", "写完 " + todo.map((t) => t.no).join("、"))({
@@ -271,7 +278,10 @@ export function Module03() {
     setActiveRole("reader");
     const demo = "读者审稿助手：《" + it.title + "》\n\n开头挺抓人的，我想知道后面怎么回事。中间有一段解释稍多，我会读得快一点。人物说话像真人。读完以后，我想知道这件事最后怎么收场。\n\n只说感受，没有改稿。\n\n（演示模式的样稿。）";
     const out = await produce(prompts.reader, demo);
-    if (out === null) return;
+    if (out === null) {
+      patch({ pending: "reader", pendingNos: [s.readerNo] });
+      return;
+    }
     setS((cur) =>
       addLog("让读者看看第 " + s.readerNo + " 篇", "读者审稿助手", "给出了第 " + s.readerNo + " 篇的阅读感受")({
         ...cur,
@@ -294,7 +304,10 @@ export function Module03() {
     setActiveRole("cover");
     const demo = "封面助手回报：\n\n" + ready.map((it) => it.no + " " + it.title + "：封面提示词已整理，" + (s.platform === "fanqie" ? "规格 600×800 竖版" : "规格 750×422 横版，另裁 300×400 竖版") + "。").join("\n") + "\n\n没有生图时，先把提示词交给会画图的 AI。\n\n（演示模式的样稿。）";
     const out = await produce(prompts.cover, demo);
-    if (out === null) return;
+    if (out === null) {
+      patch({ pending: "coverwork", pendingNos: ready.map((r) => r.no) });
+      return;
+    }
     const nos = new Set(ready.map((r) => r.no));
     setS((cur) =>
       addLog("开始做封面", "封面助手", "处理了 " + ready.length + " 篇")({
@@ -320,6 +333,53 @@ export function Module03() {
     s.log.forEach((l) => lines.push("- 「" + l.cmd + "」" + l.role + "：" + l.text));
     lines.push("", "## 最近一次输出", "", s.output);
     return lines.join("\n");
+  };
+
+  const switchPlatform = (next: Platform) => {
+    if (next === s.platform) return;
+    const hasProgress = s.items.length > 0 || s.log.length > 0 || !!s.output.trim();
+    if (hasProgress && !window.confirm("切换平台会清空 03 现在的进度和记录，要继续吗？")) return;
+    patch({ platform: next, items: [], planConfirmed: false, coverConfirmed: false, log: [], output: "", pending: "", pendingNos: [] });
+  };
+
+  const registerPasted = () => {
+    if (!s.output.trim()) {
+      toast("先把聊天窗口的回复贴到下面的框里");
+      return;
+    }
+    if (s.pending === "write") {
+      const nos = new Set(s.pendingNos);
+      setS((cur) => addLog("登记写稿", "你", "记下了 " + cur.pendingNos.join("、"))({
+        ...cur,
+        pending: "",
+        pendingNos: [],
+        items: cur.items.map((it) => (nos.has(it.no) && it.status === "待写" ? { ...it, status: "已存稿" } : it)),
+      }));
+      toast("已登记这次写稿");
+      return;
+    }
+    if (s.pending === "reader") {
+      const no = s.pendingNos[0] || s.readerNo;
+      setS((cur) => addLog("登记审稿", "你", "记下了第 " + no + " 篇的读者感受")({
+        ...cur,
+        pending: "",
+        pendingNos: [],
+        items: cur.items.map((x) => (x.no === no && x.status === "已存稿" ? { ...x, status: "已审" } : x)),
+      }));
+      toast("已登记这次审稿");
+      return;
+    }
+    if (s.pending === "coverwork") {
+      const nos = new Set(s.pendingNos);
+      setS((cur) => addLog("登记封面", "你", "记下了 " + cur.pendingNos.join("、"))({
+        ...cur,
+        pending: "",
+        pendingNos: [],
+        coverConfirmed: false,
+        items: cur.items.map((it) => (nos.has(it.no) ? { ...it, status: "封面完成" } : it)),
+      }));
+      toast("已登记这次封面");
+    }
   };
 
   const done = s.items.filter((it) => it.status !== "待确认" && it.status !== "待写").length;
@@ -348,7 +408,7 @@ export function Module03() {
 
       <div className="layout">
         <aside className="side">
-          <div className="panel panel-pad">
+          <div className="panel panel-pad side-progress">
             <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "var(--ink-2)", marginBottom: 8 }}>
               <span>本批进度</span>
               <span>{done} / {s.items.length || 0} 篇已写</span>
@@ -385,8 +445,8 @@ export function Module03() {
               <div className="field">
                 <label>选平台</label>
                 <div className="chips">
-                  <button className={"chip" + (s.platform === "fanqie" ? " on" : "")} onClick={() => patch({ platform: "fanqie", items: [], planConfirmed: false, log: [], output: "" })}>番茄短篇</button>
-                  <button className={"chip" + (s.platform === "yanyan" ? " on" : "")} onClick={() => patch({ platform: "yanyan", items: [], planConfirmed: false, log: [], output: "" })}>盐言故事</button>
+                  <button className={"chip" + (s.platform === "fanqie" ? " on" : "")} onClick={() => switchPlatform("fanqie")}>番茄短篇</button>
+                  <button className={"chip" + (s.platform === "yanyan" ? " on" : "")} onClick={() => switchPlatform("yanyan")}>盐言故事</button>
                 </div>
               </div>
               <div className="field">
@@ -410,6 +470,7 @@ export function Module03() {
 
           <div className="panel panel-pad">
             <h3>跟统筹说一句</h3>
+            <PhoebeNote text={noteFor("03", "main")} />
             <div className="cmd-bar">
               <button className="btn btn-primary" disabled={busy} onClick={planBatch}>规划下一批</button>
               <button className="btn" disabled={busy} onClick={continueWrite}>继续写</button>
@@ -484,7 +545,7 @@ export function Module03() {
             {mode === "web" && webPrompt && (
               <div className="web-step">
                 <div className="web-step-main">
-                  <button className="btn btn-primary btn-lg" onClick={() => copy(webPrompt, "提示词已复制")}>一键复制本步提示词</button>
+                  <CopyPromptButton prompt={webPrompt} />
                   <span className="web-step-hint">拿到回复后贴到下面的框里。</span>
                 </div>
                 <div className="chat-links">
@@ -501,7 +562,11 @@ export function Module03() {
             </div>
             <div className="toolbar">
               <button className="btn" disabled={!s.output} onClick={() => copy(s.output, "结果已复制")}>复制结果</button>
-              {mode === "web" && <button className="btn btn-primary" onClick={() => toast("已保存")}>保存并进入下一步</button>}
+              {mode === "web" && (s.pending === "write" || s.pending === "reader" || s.pending === "coverwork") && (
+                <button className="btn btn-primary" onClick={registerPasted}>
+                  {s.pending === "write" ? "登记这次写稿" : s.pending === "reader" ? "登记这次审稿" : "登记这次封面"}
+                </button>
+              )}
               <span className="spacer" />
               <button
                 className="btn btn-ghost btn-sm"
@@ -515,6 +580,7 @@ export function Module03() {
           </div>
         </section>
       </div>
+      <DoneStamp show={s.items.length > 0 && done === s.items.length} />
     </main>
   );
 }

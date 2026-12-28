@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { downloadBlob, safeName } from "../lib/util";
+import { downloadZip } from "../lib/zip";
 import { canvasToBlob, parseWxCards, renderWxCard } from "../lib/wechatCards";
 import { DEMO_CARDS_07 } from "../data/demo07";
 import type { StepCtx } from "./Pipeline";
@@ -21,7 +22,16 @@ function readFile(f: File): Promise<HTMLImageElement> {
 export function WechatCards({ ctx }: { ctx: StepCtx }) {
   const { toast } = useSettings();
   const raw = ctx.get("s3");
-  const [text, setText] = useState("");
+  const [text, setText] = useState(() => {
+    try {
+      const rawSaved = localStorage.getItem("phoebetab-x:m07-layout");
+      if (!rawSaved) return "";
+      const saved = JSON.parse(rawSaved) as { text?: string; source?: string };
+      return saved.source === ctx.get("s3") ? (saved.text || "") : "";
+    } catch {
+      return "";
+    }
+  });
   const [images, setImages] = useState<Record<number, HTMLImageElement>>({});
   const [urls, setUrls] = useState<string[]>([]);
   const [canvases, setCanvases] = useState<HTMLCanvasElement[]>([]);
@@ -58,11 +68,13 @@ export function WechatCards({ ctx }: { ctx: StepCtx }) {
   };
 
   const downloadAll = async () => {
+    const entries = [];
     for (let i = 0; i < canvases.length; i++) {
-      downloadBlob(await canvasToBlob(canvases[i]), safeName("公众号贴图") + "-" + String(i + 1).padStart(2, "0") + ".png");
-      await new Promise((r) => setTimeout(r, 350));
+      entries.push({ name: safeName("公众号贴图") + "-" + String(i + 1).padStart(2, "0") + ".png", content: await canvasToBlob(canvases[i]) });
     }
-    toast("已开始下载 " + canvases.length + " 张 PNG");
+    await downloadZip("公众号贴图", entries);
+    ctx.setOutput("s6", "已导出");
+    toast("已打包下载 " + entries.length + " 张 PNG");
   };
 
   return (
@@ -70,7 +82,7 @@ export function WechatCards({ ctx }: { ctx: StepCtx }) {
       {!raw.trim() && <div className="notice">第 3 步还没有五张贴图文字，这里先用演示样稿排版。完成第 3 步后会自动换成你的版本。</div>}
       {raw.trim() && cards.length === 0 && <div className="notice">没有识别出分页标记。每张开头写成「01 / 05　小标题」或「第 1 张」，并在下面写「大字：」「短配文：」，就可以排版。</div>}
       <div className="wx-layout">
-        <div className="wx-stage" style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "center" }}>
+        <div className="wx-stage paper-preview" style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "center" }}>
           {urls[page] ? <img src={urls[page]} alt={"第 " + (page + 1) + " 张贴图"} /> : <div className="placeholder-box" style={{ width: "100%" }}>正在排版…</div>}
           <div className="thumbs">
             {urls.map((u, i) => (
@@ -93,18 +105,34 @@ export function WechatCards({ ctx }: { ctx: StepCtx }) {
               上传插图（最多 5 张）
               <input type="file" accept="image/*" multiple style={{ display: "none" }} onChange={(e) => onFiles(e.target.files)} />
             </label>
-            <button className="btn btn-primary" onClick={downloadAll} disabled={!canvases.length}>下载全部 {canvases.length} 张 PNG</button>
+            <button className="btn btn-primary" onClick={downloadAll} disabled={!canvases.length}>下载全部 PNG 压缩包（{canvases.length} 张）</button>
             <button
               className="btn"
               disabled={!canvases[page]}
-              onClick={async () => downloadBlob(await canvasToBlob(canvases[page]), "公众号贴图-" + String(page + 1).padStart(2, "0") + ".png")}
+              onClick={async () => {
+                downloadBlob(await canvasToBlob(canvases[page]), "公众号贴图-" + String(page + 1).padStart(2, "0") + ".png");
+                ctx.setOutput("s6", "已导出");
+              }}
             >
               下载当前这张
             </button>
           </div>
           <div className="field" style={{ marginBottom: 0 }}>
             <label>贴图文字（可以在这里改，格式：01 / 05　小标题，或「第 1 张」加「大字：」）</label>
-            <textarea rows={12} value={text || raw || DEMO_CARDS_07} onChange={(e) => setText(e.target.value)} spellCheck={false} />
+            <textarea
+              rows={12}
+              value={text || raw || DEMO_CARDS_07}
+              onChange={(e) => {
+                const next = e.target.value;
+                setText(next);
+                try {
+                  localStorage.setItem("phoebetab-x:m07-layout", JSON.stringify({ text: next, source: raw }));
+                } catch {
+                  // 存不下也不影响继续排版
+                }
+              }}
+              spellCheck={false}
+            />
           </div>
           <p style={{ margin: 0, fontSize: 12.5, color: "var(--muted)" }}>导出尺寸 1080×1440。排版在浏览器里完成，不会替你发布。</p>
         </div>

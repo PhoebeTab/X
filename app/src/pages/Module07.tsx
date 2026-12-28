@@ -18,7 +18,7 @@ const steps: StepDef[] = [
     desc: "在浏览器里按浅米色底排好五张贴图，重点字显示为朱红，一键下载全部 PNG。",
     kind: "local",
     render: (ctx) => <WechatCards ctx={ctx} />,
-    doneWhen: (g) => !!g("s3").trim(),
+    doneWhen: (g) => !!g("s6").trim(),
   },
 ];
 

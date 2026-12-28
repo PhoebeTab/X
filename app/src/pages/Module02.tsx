@@ -19,8 +19,8 @@ const steps: StepDef[] = [
     name: "封面裁剪：横版转竖版",
     desc: "上传 750×422 横版封面，浏览器会在本地裁出 300×400 竖版，两张都能下载 PNG。",
     kind: "local",
-    render: () => <CoverCrop />,
-    doneWhen: () => false,
+    render: (ctx) => <CoverCrop onDone={() => ctx.setOutput("s8", "已导出")} />,
+    doneWhen: (g) => !!g("s8").trim(),
   },
 ];
 

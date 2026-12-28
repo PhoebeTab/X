@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { canvasToBlob, renderCards, type CardOptions } from "../lib/cards";
 import { copyText, downloadBlob, safeName } from "../lib/util";
 import { useSettings } from "./SettingsContext";
+import { downloadZip } from "../lib/zip";
 
 export function CardPreview({ story }: { story: { title: string; cover: string; body: string } }) {
   const { toast } = useSettings();
@@ -45,11 +46,12 @@ export function CardPreview({ story }: { story: { title: string; cover: string; 
   const downloadAll = async () => {
     setBusy(true);
     try {
+      const entries = [];
       for (let i = 0; i < canvases.current.length; i++) {
-        downloadBlob(await canvasToBlob(canvases.current[i]), name + "-" + String(i + 1).padStart(2, "0") + ".png");
-        await new Promise((r) => setTimeout(r, 350));
+        entries.push({ name: name + "-" + String(i + 1).padStart(2, "0") + ".png", content: await canvasToBlob(canvases.current[i]) });
       }
-      toast("已开始下载 " + canvases.current.length + " 张 PNG");
+      await downloadZip(name + "-卡片", entries);
+      toast("已打包下载 " + entries.length + " 张 PNG");
     } finally {
       setBusy(false);
     }
@@ -57,7 +59,7 @@ export function CardPreview({ story }: { story: { title: string; cover: string; 
 
   return (
     <div className="cards-area">
-      <div className="card-stage">
+      <div className="card-stage paper-preview">
         {urls[page] ? <img src={urls[page]} alt={"第 " + (page + 1) + " 张卡片"} /> : <div className="placeholder-box" style={{ width: "100%" }}>正在排版…</div>}
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <button className="btn btn-sm" disabled={page === 0} onClick={() => setPage(page - 1)}>上一张</button>
@@ -97,7 +99,7 @@ export function CardPreview({ story }: { story: { title: string; cover: string; 
           我比较喜欢第一张就能看到正文，读者点进来马上知道故事讲什么。封面文案更适合放在发布页的描述里。
         </p>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button className="btn btn-primary" onClick={downloadAll} disabled={busy || !urls.length}>下载全部 PNG（{urls.length} 张）</button>
+          <button className="btn btn-primary" onClick={downloadAll} disabled={busy || !urls.length}>下载全部 PNG 压缩包（{urls.length} 张）</button>
           <button className="btn" onClick={downloadOne} disabled={!urls.length}>下载当前这张</button>
         </div>
         <div style={{ borderTop: "1px solid var(--line)", paddingTop: 12, fontSize: 13.5 }}>

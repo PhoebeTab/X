@@ -7,6 +7,8 @@ import { DEFAULT_INPUTS_04, DIRECTIONS_04, prompt04Step1, prompt04Step2, prompt0
 import { demo04Step1, demo04Step2, demo04Step3, demo04Step4, parseStory04 } from "../data/demo04";
 import { copyText, countWords, downloadText } from "../lib/util";
 import { downloadZip } from "../lib/zip";
+import { DoneStamp, EmptyPaper, PhoebeNote } from "../components/Bits";
+import { noteFor } from "../lib/notes";
 
 const TUTORIAL = "https://github.com/PhoebeTab/X/blob/main/tutorials/04-我发现了一个小红书的新玩法.md";
 const POST = "https://x.com/PhoebeTab/status/2130670373037637659";
@@ -55,7 +57,10 @@ export function Module04() {
     }
   };
 
-  const runStep = () => runner.run(cur.id, prompt, demoText, (text, isDemo) => setOutput(cur.id, text, isDemo));
+  const runStep = () => {
+    if (out.trim() && !window.confirm("这一步已经有内容了。重新运行会覆盖现在的内容，要继续吗？")) return;
+    runner.run(cur.id, prompt, demoText, (text, isDemo) => setOutput(cur.id, text, isDemo));
+  };
 
   const copy = async (text: string, msg: string) => {
     toast((await copyText(text)) ? msg : "复制失败，可以手动选中复制");
@@ -71,7 +76,19 @@ export function Module04() {
   };
 
   const exportZip = async () => {
-    const entries = STEPS.slice(0, 4).map((s, i) => ({ name: String(i + 1).padStart(2, "0") + "-" + s.name.replace(/[\\/:*?"<>|]/g, "") + ".md", content: get(s.id) }));
+    const promptOf = (id: string) => {
+      if (id === "s1") return prompt04Step1(inputs);
+      if (id === "s2") return prompt04Step2(get("s1"));
+      if (id === "s3") return prompt04Step3(get("s1"), get("s2"), inputs.recent);
+      return prompt04Step4(storySource);
+    };
+    const entries: { name: string; content: string }[] = [];
+    STEPS.slice(0, 4).forEach((s, i) => {
+      const safe = s.name.replace(/[\\/:*?"<>|]/g, "");
+      const o = get(s.id);
+      if (o.trim()) entries.push({ name: String(i + 1).padStart(2, "0") + "-" + safe + ".md", content: o.trim() + "\n" });
+      entries.push({ name: "提示词/" + String(i + 1).padStart(2, "0") + "-" + safe + ".txt", content: promptOf(s.id) });
+    });
     await downloadZip("04-小红书短篇图文-工作台导出", entries);
     toast("已导出 ZIP");
   };
@@ -104,14 +121,14 @@ export function Module04() {
 
       <div className="layout">
         <aside className="side">
-          <div className="panel panel-pad">
+          <div className="panel panel-pad side-progress">
             <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "var(--ink-2)", marginBottom: 8 }}>
               <span>进度</span>
               <span>{doneCount} / {STEPS.length} 步</span>
             </div>
             <div className="progress"><i style={{ width: (doneCount / STEPS.length) * 100 + "%" }} /></div>
           </div>
-          <div className="panel">
+          <div className="panel side-steps">
             <ul className="steps">
               {STEPS.map((s, i) => {
                 const done = s.id === "s5" ? !!story.body : !!get(s.id).trim();
@@ -129,7 +146,7 @@ export function Module04() {
               })}
             </ul>
           </div>
-          <ModePanel />
+          <div className="side-mode"><ModePanel /></div>
         </aside>
 
         <section className="main">
@@ -170,6 +187,7 @@ export function Module04() {
                 <div className="step-kicker">第 {idx + 1} 步 / 共 {STEPS.length} 步</div>
                 <h2>{cur.name}</h2>
                 <p className="step-desc">{cur.desc}</p>
+                <PhoebeNote text={noteFor("04", cur.id)} />
               </div>
             </div>
 
@@ -212,12 +230,12 @@ export function Module04() {
                   ) : out || web ? (
                     <textarea className="output" value={out} placeholder={web ? "把聊天窗口里的回复贴在这里，可以随意修改。" : ""} onChange={(e) => setOutput(cur.id, e.target.value)} spellCheck={false} />
                   ) : (
-                    <div className="placeholder-box">
+                    <EmptyPaper>
                       <div>
-                        点「运行这一步」，结果会出现在这里。<br />
+                        先从第 1 步开始。点「运行这一步」，结果会出现在这里。<br />
                         结果出来以后可以直接改，下一步会用你改过的版本。
                       </div>
-                    </div>
+                    </EmptyPaper>
                   )}
                 </div>
 
@@ -233,6 +251,8 @@ export function Module04() {
                       保存并进入下一步
                     </button>
                     <button className="btn" disabled={!out} onClick={() => copy(out, "这一步的结果已复制")}>复制结果</button>
+                    <span className="spacer" />
+                    {out && <button className="btn btn-ghost btn-sm" onClick={() => setOutput(cur.id, "")}>清空这一步</button>}
                   </div>
                 )}
 
@@ -258,12 +278,12 @@ export function Module04() {
               </>
             ) : (
               <div className="editor" style={{ paddingTop: 16 }}>
-                <div className="placeholder-box">
+                <EmptyPaper>
                   <div>
-                    先在第 1 步写出故事，这里就会自动排出 3:4 卡片。<br />
+                    先从第 1 步开始。写出故事以后，这里就会自动排出 3:4 卡片。<br />
                     <button className="btn btn-sm" style={{ marginTop: 10 }} onClick={() => setCurrent("s1")}>去第 1 步</button>
                   </div>
-                </div>
+                </EmptyPaper>
               </div>
             )}
           </div>
@@ -282,6 +302,7 @@ export function Module04() {
           </div>
         </section>
       </div>
+      <DoneStamp show={doneCount === STEPS.length} />
     </main>
   );
 }

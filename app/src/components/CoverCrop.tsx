@@ -52,7 +52,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-export function CoverCrop() {
+export function CoverCrop({ onDone }: { onDone?: () => void }) {
   const { toast } = useSettings();
   const [src, setSrc] = useState<string>("");
   const [info, setInfo] = useState("");
@@ -110,6 +110,7 @@ export function CoverCrop() {
     const c = which === "h" ? hCanvas.current : vCanvas.current;
     if (!c) return;
     downloadBlob(await canvasToBlob(c), which === "h" ? "盐言封面-横版-750x422.png" : "盐言封面-竖版-300x400.png");
+    onDone?.();
     toast("已下载");
   };
 
@@ -132,7 +133,7 @@ export function CoverCrop() {
             <label>竖版裁切位置（默认居中）</label>
             <input type="range" min={-100} max={100} value={offset} onChange={(e) => setOffset(Number(e.target.value))} />
           </div>
-          <div className="preview-pair">
+          <div className="preview-pair paper-preview">
             <figure>
               {hUrl && <img src={hUrl} alt="横版封面 750×422" />}
               <figcaption>横版 750×422</figcaption>
